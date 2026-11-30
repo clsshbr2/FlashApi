@@ -27,17 +27,51 @@ async function obterSessaoConectada(sessionId) {
     return sock;
 }
 
-/** buttonParamsJson como texto; no botão de copiar (cta_copy) garante o "id" que o iOS exige. */
+/** Erro de validação que volta para quem chamou a API (sem log de erro). */
+const erroAmigavel = (mensagem) => Object.assign(new Error(mensagem), { amigavel: true });
+
+/**
+ * Parâmetros do botão de copiar (cta_copy) no formato que o iOS aceita: "copy_code" e "id" sempre
+ * como texto (o iPhone ignora o toque quando chegam como número) e "copy_code" obrigatório.
+ */
+function parametrosCopiar({ display_text, id, copy_code, ...resto }) {
+    const codigo = copy_code === undefined || copy_code === null ? "" : String(copy_code);
+    if (!codigo.trim()) throw erroAmigavel('O botão de copiar (cta_copy) precisa de "copy_code" preenchido.');
+    return {
+        ...resto,
+        display_text: String(display_text ?? "Copiar"),
+        id: String(id ?? `copy_${Date.now()}`),
+        copy_code: codigo,
+    };
+}
+
+/** Lê o buttonParamsJson do botão (texto ou objeto) como objeto; null se não for JSON. */
+function lerParametros(botao) {
+    if (typeof botao.buttonParamsJson !== "string") return botao.buttonParamsJson ?? {};
+    try {
+        return JSON.parse(botao.buttonParamsJson);
+    } catch {
+        return null;
+    }
+}
+
+/** buttonParamsJson como texto; no botão de copiar (cta_copy) normaliza os parâmetros para o iOS. */
 function parametrosDoBotao(botao) {
     const bruto = typeof botao.buttonParamsJson === "string" ? botao.buttonParamsJson : JSON.stringify(botao.buttonParamsJson);
     if (botao.name !== "cta_copy") return bruto;
-    try {
-        const params = JSON.parse(bruto);
-        if (params && params.id === undefined) params.id = `copy_${Date.now()}`;
-        return JSON.stringify(params);
-    } catch {
-        return bruto;
-    }
+    const params = lerParametros(botao);
+    if (!params || typeof params !== "object") throw erroAmigavel("buttonParamsJson do cta_copy não é um JSON válido.");
+    return JSON.stringify(parametrosCopiar(params));
+}
+
+/**
+ * Com "copyInBody": true, repete os códigos dos botões de copiar no fim do texto, para que a pessoa
+ * consiga copiar segurando a mensagem nos aparelhos em que o botão não funciona.
+ */
+function textoComCodigos(texto, codigos, ativo) {
+    const lista = codigos.filter(Boolean);
+    if (!ativo || !lista.length) return texto || "";
+    return [texto || "", ...lista].filter(Boolean).join("\n\n");
 }
 
 /**
@@ -184,10 +218,16 @@ export const sendinteractiveMessage = (sessionId, data) =>
             });
         }
 
+        const buttons = data.buttons.map((botao) => ({
+            "name": botao.name,
+            "buttonParamsJson": parametrosDoBotao(botao),
+        }));
+        const codigos = buttons.filter((b) => b.name === "cta_copy").map((b) => JSON.parse(b.buttonParamsJson).copy_code);
+
         const mensagem = {
             interactiveMessage: {
                 header: cabecalho,
-                body: { text: data?.body?.text || "" },
+                body: { text: textoComCodigos(data?.body?.text, codigos, data.copyInBody === true) },
                 footer: { text: data?.footer?.text || "" },
                 nativeFlowMessage: {
                     // messageVersion 1 é o valor do exemplo oficial da zapo (alguns clientes, como o iOS, podem
@@ -197,10 +237,7 @@ export const sendinteractiveMessage = (sessionId, data) =>
                     ...(data.messageParamsJson !== undefined
                         ? { messageParamsJson: typeof data.messageParamsJson === "string" ? data.messageParamsJson : JSON.stringify(data.messageParamsJson) }
                         : {}),
-                    buttons: data.buttons.map((botao) => ({
-                        "name": botao.name,
-                        "buttonParamsJson": parametrosDoBotao(botao),
-                    })),
+                    buttons,
                 },
             }
         };
@@ -222,7 +259,7 @@ function botaoDaAcao(acao, varios = false) {
             return { name: "cta_call", buttonParamsJson: json({ display_text: acao.text, phone_number: acao.phone }) };
         case "copy":
             // O cliente (principalmente iOS) espera o "id" nos parâmetros do botão de copiar.
-            return { name: "cta_copy", buttonParamsJson: json({ display_text: acao.text, id: acao.id || `copy_${Date.now()}`, copy_code: acao.code }) };
+            return { name: "cta_copy", buttonParamsJson: json(parametrosCopiar({ display_text: acao.text, id: acao.id || undefined, copy_code: acao.code })) };
         case "list":
             return {
                 name: "single_select",
@@ -259,9 +296,10 @@ export const sendCarousel = (sessionId, data) =>
                     cabecalho.imageMessage = await enviarMidia(sock, "image", item.image, { caption: undefined });
                 }
 
+                const codigos = item.actions.filter((acao) => acao.type === "copy").map((acao) => String(acao.code ?? ""));
                 return {
                     header: cabecalho,
-                    body: { text: item.description },
+                    body: { text: textoComCodigos(item.description, codigos, data.copyInBody === true) },
                     footer: { text: item.footer || "" },
                     nativeFlowMessage: { messageVersion: 1, buttons: item.actions.map((acao) => botaoDaAcao(acao, item.actions.length > 1)) },
                 };
