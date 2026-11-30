@@ -41,6 +41,7 @@ import modifyTable from "./src/config/verificardb.js";
 import WhatsAppService from "./src/services/WhatsAppService.js";
 import Session from "./src/models/Session.js";
 import { checkAndInitDatabase } from "./gerardb.js";
+import { atualizarVersaoWa } from "./src/whatsapp/versaoWa.js";
 
 
 const app = express();
@@ -172,6 +173,8 @@ async function startServer() {
 
       //iniciando as sessões de WhatsApp
       if (config.auto_iniciar_sessoes) {
+        // Busca a versão atual do WhatsApp Web antes de conectar (evita o 405 "client_too_old").
+        await atualizarVersaoWa({ forcar: true });
         WhatsAppService.initialize();
         setInterval(() => sincronizarStatusSessoes(), 30000).unref();
       } else {

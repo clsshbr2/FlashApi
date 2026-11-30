@@ -24,22 +24,15 @@ import { converterConteudo } from "./conteudo.js";
 import { criarErroConexao, CODIGO_DESCONECTADO, CODIGO_DESLOGADO, MENSAGEM_LOGOUT_INTENCIONAL, ligarEventosZapo, registrarMapaLid } from "./eventos.js";
 import { base64ParaBinario, desembrulharMensagem, extrairMidia, gerarIdMensagem, normalizarJid, paraJsonApi, resolverMidia, somenteDigitos } from "./utils.js";
 import { criarPluginVoip, GerenciadorChamadas } from "./chamadas.js";
+import { versaoAtualWa } from "./versaoWa.js";
 
 const WS_ABERTO = 1; // WebSocket.OPEN
 const WS_FECHADO = 3; // WebSocket.CLOSED
 const LIMITE_MENSAGENS_ENVIADAS = 200;
+const ERRO_SEM_CHAVES = /missing signal sessions for all targets/;
+const TENTATIVAS_SEM_CHAVES = 3;
 const ESPERA_RECONEXAO_MS = 15000; // quanto um envio espera a zapo reconectar o socket
 
-/** Converte a versão do .env ("[2, 3000, 1043914743]") para "2.3000.1043914743". */
-function versaoParaTexto(versaoEnv) {
-  try {
-    const lista = typeof versaoEnv === "string" ? JSON.parse(versaoEnv) : versaoEnv;
-    if (Array.isArray(lista) && lista.length >= 3) return lista.join(".");
-  } catch {
-    // versão inválida no .env: deixa a zapo escolher a padrão
-  }
-  return undefined;
-}
 
 export class SessaoWhatsApp {
   /**
@@ -130,6 +123,8 @@ export class SessaoWhatsApp {
     const proxy = this.proxyUrl ? this.#criarProxy(this.proxyUrl) : undefined;
     // Chamadas de voz: o plugin só é carregado quando habilitado (ENABLE_CALLS=true)
     const plugins = config.enableCalls ? [await criarPluginVoip()] : [];
+    // Versão do WhatsApp Web anunciada (a mais nova conhecida); guardada para comparar num "client_too_old".
+    this.versaoWa = versaoAtualWa();
 
     this.client = new WaClient(
       {
@@ -140,7 +135,7 @@ export class SessaoWhatsApp {
         // No pareamento por código o WhatsApp valida o nome do aparelho ("Chrome (SO)"): um SO inventado
         // pode fazer a notificação não aparecer no celular. Nesse caso usa o SO real (padrão da zapo).
         deviceOsDisplayName: this.numeroParaCodigo ? undefined : config.sessao_phone,
-        version: versaoParaTexto(config.versao),
+        version: this.versaoWa,
         proxy,
         markOnlineOnConnect: false,
         // A zapo guarda mensagens, chats e contatos sozinha; o histórico completo vem se SYNC_SESSIONS=true.
@@ -254,6 +249,30 @@ export class SessaoWhatsApp {
     });
   }
 
+  /**
+   * Envia com uma nova tentativa quando a zapo não conseguiu as chaves de criptografia do contato
+   * ("direct fanout missing signal sessions for all targets": a busca das chaves no WhatsApp falhou ou
+   * expirou, comum logo após conectar). Esse erro acontece ANTES de qualquer envio, então repetir não duplica.
+   */
+  async #enviarComRetentativa(enviar) {
+    for (let tentativa = 1; ; tentativa += 1) {
+      try {
+        return await enviar();
+      } catch (erro) {
+        if (!ERRO_SEM_CHAVES.test(erro?.message || "")) throw erro;
+        if (tentativa >= TENTATIVAS_SEM_CHAVES) {
+          throw Object.assign(
+            new Error("O WhatsApp não respondeu ao buscar as chaves de criptografia do contato. Tente novamente em alguns segundos."),
+            { amigavel: true, semChaves: true, causa: erro?.message },
+          );
+        }
+        logger.warn(`Sessão ${this.sessionId}: chaves do contato indisponíveis (${erro.message}); nova tentativa ${tentativa + 1}/${TENTATIVAS_SEM_CHAVES}`);
+        await new Promise((resolve) => setTimeout(resolve, 2000 * tentativa));
+        await this.#garantirConectado();
+      }
+    }
+  }
+
   // --------------------------------------------------------------- Mensagens
 
   /**
@@ -270,13 +289,13 @@ export class SessaoWhatsApp {
 
     let resultado;
     if (destino === "status@broadcast") {
-      resultado = await this.client.status.send({
+      resultado = await this.#enviarComRetentativa(() => this.client.status.send({
         content: conteudo,
         recipients: (extras.statusJidList || []).map(normalizarJid),
         options: opcoes,
-      });
+      }));
     } else {
-      resultado = await this.client.message.send(destino, conteudo, opcoes);
+      resultado = await this.#enviarComRetentativa(() => this.client.message.send(destino, conteudo, opcoes));
     }
 
     return this.#montarMensagemEnviada(destino, resultado?.id || id, conteudo);
@@ -290,7 +309,7 @@ export class SessaoWhatsApp {
     await this.#garantirConectado();
     const destino = normalizarJid(jid);
     const id = idPersonalizado || gerarIdMensagem();
-    const resultado = await this.client.message.send(destino, mensagemProto, { id });
+    const resultado = await this.#enviarComRetentativa(() => this.client.message.send(destino, mensagemProto, { id }));
     const mensagem = this.#montarMensagemEnviada(destino, resultado?.id || id, mensagemProto);
     return mensagem;
   }
@@ -359,7 +378,7 @@ export class SessaoWhatsApp {
    */
   async editarMensagem(jid, idMensagem, texto) {
     await this.#garantirConectado();
-    const resultado = await this.client.message.send(normalizarJid(jid), texto, { editKey: { id: idMensagem } });
+    const resultado = await this.#enviarComRetentativa(() => this.client.message.send(normalizarJid(jid), texto, { editKey: { id: idMensagem } }));
     return { id: resultado?.id, editedId: idMensagem };
   }
 

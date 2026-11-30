@@ -8,6 +8,7 @@ import redis, { KEYS } from "./redis.js";
 import config from "../config/env.js";
 import { criarErroConexao } from "../whatsapp/eventos.js";
 import { limparDadosSessaoZapo } from "../whatsapp/store.js";
+import { atualizarVersaoWa, compararVersoes } from "../whatsapp/versaoWa.js";
 import logger from "../utils/logger.js";
 
 // Mensagens que não são publicadas (controle interno do WhatsApp).
@@ -214,6 +215,20 @@ async function connection(sessionId, update) {
         // container antigo no deploy ou ambiente local no mesmo banco). Reconectar derrubaria a outra de volta e
         // as duas ficariam brigando. Mantém as credenciais; reconecte depois via PUT /session/restart ou conectar_sessao.
         const motivoFechamento = String(erro.payload?.message);
+
+        // Versão do WhatsApp Web velha (405): busca a atual e reconecta com ela. Só fica parada se não
+        // houver versão mais nova que a usada (ex.: sem acesso a web.whatsapp.com).
+        if (/failure_client_too_old/.test(motivoFechamento)) {
+            const nova = await atualizarVersaoWa();
+            if (compararVersoes(nova, sock?.versaoWa) > 0) {
+                logger.warn(`Sessão ${sessionId}: versão do WhatsApp Web recusada (${sock?.versaoWa}); reconectando com ${nova}. Atualize VERSION_ZAP no .env.`);
+                await WhatsAppService.delay(2000);
+                if (WhatsAppService.desligando) return;
+                if (WhatsAppService.sockets.get(sessionId) !== sock) return;
+                return WhatsAppService.createSession(sessionId);
+            }
+        }
+
         if (RAZOES_FATAIS.test(motivoFechamento)) {
             logger.warn(`Sessão ${sessionId}: ${motivoFechamento} — não reconecta automaticamente (credenciais mantidas)`);
             WhatsAppService.sockets.delete(sessionId);
