@@ -217,11 +217,16 @@ function nivelValido(nivel) {
  * @param {Record<string, unknown>} [vinculos] Campos fixos adicionados a todo log (ex.: sessionId).
  * @param {string} [nivel] Nível mínimo de log.
  */
+const ERROS_TRANSITORIOS_ZAPO = /noise session (not ready|is not established|replaced)|socket closed/i;
+
 export function criarLoggerZapo(vinculos = {}, nivel = config.waLogLevel || "info") {
   const nivelAtual = nivelValido(nivel);
   const prioridade = Object.fromEntries(NIVEIS.map((n, i) => [n, i]));
 
-  const registrar = (nome) => (mensagem, contexto) => {
+  const registrar = (nomeOriginal) => (mensagem, contexto) => {
+    // Erros esperados enquanto a zapo reconecta o socket (envios em andamento falham) viram debug:
+    // a API já espera a reconexão antes de enviar, então não são falhas de verdade.
+    const nome = nomeOriginal === "error" && ERROS_TRANSITORIOS_ZAPO.test(contexto?.message || "") ? "debug" : nomeOriginal;
     // Respeita o nível mínimo configurado (WA_LOG_LEVEL / LOG_LEVEL).
     if (prioridade[nome] < prioridade[nivelAtual]) return;
 

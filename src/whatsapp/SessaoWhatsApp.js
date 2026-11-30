@@ -28,6 +28,7 @@ import { criarPluginVoip, GerenciadorChamadas } from "./chamadas.js";
 const WS_ABERTO = 1; // WebSocket.OPEN
 const WS_FECHADO = 3; // WebSocket.CLOSED
 const LIMITE_MENSAGENS_ENVIADAS = 200;
+const ESPERA_RECONEXAO_MS = 15000; // quanto um envio espera a zapo reconectar o socket
 
 /** Converte a versão do .env ("[2, 3000, 1043914743]") para "2.3000.1043914743". */
 function versaoParaTexto(versaoEnv) {
@@ -229,8 +230,28 @@ export class SessaoWhatsApp {
     }
   }
 
-  #garantirConectado() {
+  /**
+   * Conectada de verdade: a zapo reconecta o socket sozinha quando ele cai (sem emitir "close"),
+   * então além do nosso estado olhamos o da conexão. Nesse intervalo um envio falharia com
+   * "noise session not ready" / "direct fanout missing signal sessions for all targets".
+   */
+  get online() {
+    return Boolean(this.conectado && this.client?.getState?.().connected);
+  }
+
+  /** Aguarda a conexão voltar (até ESPERA_RECONEXAO_MS); senão lança um erro claro. */
+  async #garantirConectado() {
     if (!this.client) throw new Error("Sessão não iniciada");
+    if (this.online) return;
+    const limite = Date.now() + ESPERA_RECONEXAO_MS;
+    while (Date.now() < limite && !this.encerrado) {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      if (this.online) return;
+    }
+    throw Object.assign(new Error("Sessão sem conexão com o WhatsApp (reconectando). Tente novamente em alguns segundos."), {
+      amigavel: true,
+      semConexao: true,
+    });
   }
 
   // --------------------------------------------------------------- Mensagens
@@ -240,7 +261,7 @@ export class SessaoWhatsApp {
    * Retorna { key, message, messageTimestamp, status }.
    */
   async sendMessage(jid, conteudoRequisicao, extras = {}) {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     const destino = jid === "status@broadcast" ? jid : normalizarJid(jid);
 
     const { conteudo, opcoes } = await converterConteudo(destino, conteudoRequisicao, extras);
@@ -266,7 +287,7 @@ export class SessaoWhatsApp {
    * A zapo monta sozinha os "nós biz" necessários para listas, botões e fluxos nativos.
    */
   async enviarProto(jid, mensagemProto, { id: idPersonalizado } = {}) {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     const destino = normalizarJid(jid);
     const id = idPersonalizado || gerarIdMensagem();
     const resultado = await this.client.message.send(destino, mensagemProto, { id });
@@ -297,7 +318,7 @@ export class SessaoWhatsApp {
    *    * @param {object} conteudo  ex.: { image: <buffer|{url}>, caption } ou { video }, { document, mimetype, fileName }
    */
   async prepararMidia(conteudo) {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     let tipo;
     if (conteudo.image) tipo = "image";
     else if (conteudo.video) tipo = "video";
@@ -337,13 +358,13 @@ export class SessaoWhatsApp {
    * Mensagens com mídia: o texto novo vira a legenda.
    */
   async editarMensagem(jid, idMensagem, texto) {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     const resultado = await this.client.message.send(normalizarJid(jid), texto, { editKey: { id: idMensagem } });
     return { id: resultado?.id, editedId: idMensagem };
   }
 
   async baixarMidia(mensagem) {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     const bytes = await this.client.message.downloadBytes(base64ParaBinario(mensagem));
     return Buffer.from(bytes);
   }
@@ -353,7 +374,7 @@ export class SessaoWhatsApp {
    * Quem chama é dono do stream: precisa consumir (pipe) ou destruir.
    */
   async abrirMidia(mensagem, { chave, timeoutMs = 60000 } = {}) {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     const conteudo = base64ParaBinario(mensagem);
     try {
       return await this.client.message.download(conteudo, { timeoutMs });
@@ -384,7 +405,7 @@ export class SessaoWhatsApp {
 
   /** Marca mensagens como lidas. `chaves` = [{ remoteJid, id, participant? }]. */
   async readMessages(chaves) {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     // Agrupa por conversa/participante, pois cada recibo é por chat.
     const grupos = new Map();
     for (const chave of chaves) {
@@ -408,7 +429,7 @@ export class SessaoWhatsApp {
    */
   async sendPresenceUpdate(tipo, jid) {
     try {
-      this.#garantirConectado();
+      await this.#garantirConectado();
       if (!jid || tipo === "available" || tipo === "unavailable") {
         return await this.client.presence.send(tipo === "unavailable" ? "unavailable" : "available");
       }
@@ -425,7 +446,7 @@ export class SessaoWhatsApp {
 
   /** URL da foto de perfil. `tipo`: "image" (alta resolução) ou "preview". */
   async profilePictureUrl(jid, tipo = "preview") {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     const resultado = await this.client.profile.getProfilePicture(normalizarJid(jid), tipo === "image" ? "image" : "preview");
     // Algumas respostas trazem só o caminho (directPath) e não a URL completa.
     if (resultado?.url) return resultado.url;
@@ -437,57 +458,57 @@ export class SessaoWhatsApp {
 
   /** Troca a foto da conta (ou de um grupo, se `jid` for informado e a conta for admin). `jpeg` já quadrado. */
   async updateProfilePicture(jpeg, jid) {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     return this.client.profile.setProfilePicture(jpeg, jid ? normalizarJid(jid) : undefined);
   }
 
   async removeProfilePicture(jid) {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     await this.client.profile.deleteProfilePicture(jid ? normalizarJid(jid) : undefined);
   }
 
   /** Nome exibido para os outros usuários (pushName). */
   async updateProfileName(nome) {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     await this.client.profile.setPushName(nome);
   }
 
   /** Recado ("About") da conta. */
   async updateProfileStatus(texto) {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     await this.client.profile.setStatus(texto);
   }
 
   /** Recado ("About") de um contato; null quando oculto pela privacidade. */
   async fetchStatus(jid) {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     return this.client.profile.getAboutStatus(normalizarJid(jid));
   }
 
   async getOwnUsername() {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     return this.client.profile.getOwnUsername();
   }
 
   async checkUsername(username) {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     return this.client.profile.checkUsernameAvailability(username);
   }
 
   /** Retorna true só quando o servidor aceitou (nome livre e válido). */
   async setUsername(username) {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     return this.client.profile.setUsername({ username, source: "USER_INPUT" });
   }
 
   async deleteUsername() {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     return this.client.profile.deleteUsername();
   }
 
   /** Busca a conta de um @username. `status`: "found" | "key-required" | "not-found". */
   async resolveUsername(username, usernameKey) {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     return this.client.profile.resolveUsername({ username, usernameKey: usernameKey || undefined });
   }
 
@@ -497,7 +518,7 @@ export class SessaoWhatsApp {
    * aparelho e reemite o token de contato confiável). Um JID de usuário corresponde ao aparelho 0 (celular).
    */
   async resyncSignalSession(jid, modo = "force") {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     const opcoes = modo === "identity" ? { reasonIdentity: true } : { force: true };
     await this.client.message.syncSignalSession(normalizarJid(jid), opcoes);
   }
@@ -506,49 +527,49 @@ export class SessaoWhatsApp {
 
   /** Valor atual de cada categoria (lastSeen, online, profilePicture, about, readReceipts...). */
   async fetchPrivacySettings() {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     return this.client.privacy.getPrivacySettings();
   }
 
   /** Altera uma categoria. Retorna o dhash da lista de exceções (só em "contact_blacklist"). */
   async updatePrivacySetting(configuracao, valor) {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     return this.client.privacy.setPrivacySetting(configuracao, valor);
   }
 
   /** Contatos excluídos de uma categoria ("meus contatos, exceto..."). */
   async fetchPrivacyDisallowedList(configuracao) {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     return this.client.privacy.getDisallowedList(configuracao);
   }
 
   /** Adiciona/remove contatos da lista de exceções (passa a categoria para "contact_blacklist"). */
   async updatePrivacyDisallowedList(configuracao, { add = [], remove = [] } = {}) {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     return this.client.privacy.setDisallowedList(configuracao, { add: add.map(normalizarJid), remove: remove.map(normalizarJid) });
   }
 
   async fetchBlocklist() {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     return this.client.privacy.getBlocklist();
   }
 
   /** Perfil comercial de um contato (ou da própria conta). null se não for conta comercial. */
   async getBusinessProfile(jid) {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     const [perfil] = await this.client.business.getBusinessProfile([normalizarJid(jid)]);
     return perfil || null;
   }
 
   /** Edita o perfil comercial da conta (só contas WhatsApp Business). */
   async updateBusinessProfile(dados) {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     await this.client.business.editBusinessProfile(dados);
   }
 
   /** Verifica se números existem no WhatsApp. Retorna [{ jid, exists, lid }]. */
   async onWhatsApp(...numeros) {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     const digitos = numeros.flat().map(somenteDigitos).filter(Boolean);
     if (digitos.length === 0) return [];
     const resultados = await this.client.profile.getLidsByPhoneNumbers(digitos);
@@ -560,7 +581,7 @@ export class SessaoWhatsApp {
 
   /** Bloqueia/desbloqueia um contato. `acao`: "block" | "unblock". */
   async updateBlockStatus(jid, acao) {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     if (acao === "block") await this.client.privacy.blockUser(jid);
     else await this.client.privacy.unblockUser(jid);
   }
@@ -571,7 +592,7 @@ export class SessaoWhatsApp {
    * montando o nó na mão.
    */
   async rejectCall(idChamada, deQuem) {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     // Com o plugin de chamadas ativo, ele controla a ligação: rejeitar por fora deixaria o estado dele preso.
     if (this.chamadas) return this.chamadas.rejeitar(idChamada);
     const eu = this.user?.id ? normalizarJid(this.user.id) : undefined;
@@ -616,35 +637,35 @@ export class SessaoWhatsApp {
   }
 
   async groupMetadata(jid) {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     return this.#metadadosGrupo(await this.client.group.queryGroupMetadata(jid));
   }
 
   /** Retorna um objeto { [jid]: metadados }, (formato da API). */
   async groupFetchAllParticipating() {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     const lista = await this.client.group.queryAllGroups();
     return Object.fromEntries(lista.map((g) => [g.jid, this.#metadadosGrupo(g)]));
   }
 
   async groupCreate(assunto, participantes) {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     return this.#metadadosGrupo(await this.client.group.createGroup(assunto, participantes.map(normalizarJid)));
   }
 
   async groupUpdateSubject(jid, assunto) {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     await this.client.group.setSubject(jid, assunto);
   }
 
   async groupUpdateDescription(jid, descricao) {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     await this.client.group.setDescription(jid, descricao || null);
   }
 
   /** `acao`: "add" | "remove" | "promote" | "demote". Retorna [{ status, jid }]. */
   async groupParticipantsUpdate(jid, participantes, acao) {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     const lista = participantes.map(normalizarJid);
     const metodos = {
       add: "addParticipants",
@@ -659,13 +680,13 @@ export class SessaoWhatsApp {
   }
 
   async groupLeave(jid) {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     await this.client.group.leaveGroup([jid]);
   }
 
   /** `configuracao`: "announcement" | "not_announcement" | "locked" | "unlocked". */
   async groupSettingUpdate(jid, configuracao) {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     const mapa = {
       announcement: ["announcement", true],
       not_announcement: ["announcement", false],
@@ -678,12 +699,12 @@ export class SessaoWhatsApp {
   }
 
   async groupInviteCode(jid) {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     return this.client.group.queryInviteCode(jid);
   }
 
   async groupRevokeInvite(jid) {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     const resultado = await this.client.group.revokeInvite(jid);
     return resultado?.code ?? resultado;
   }
@@ -692,7 +713,7 @@ export class SessaoWhatsApp {
 
   /** Prévia do grupo de um convite (sem entrar). `codigo` = parte final de chat.whatsapp.com/<codigo>. */
   async groupGetInviteInfo(codigo) {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     const info = await this.client.group.queryGroupInviteInfo(codigo);
     return {
       id: info.jid,
@@ -710,12 +731,12 @@ export class SessaoWhatsApp {
 
   /** Entra pelo código do convite. Retorna { status: "joined" | "pending", groupJid }. */
   async groupAcceptInvite(codigo) {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     return this.client.group.joinGroupViaLink(codigo);
   }
 
   async groupRequestParticipantsList(jid) {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     const pedidos = await this.client.group.queryMembershipApprovalRequests(jid);
     return pedidos.map((p) => ({
       jid: p.jid,
@@ -728,7 +749,7 @@ export class SessaoWhatsApp {
 
   /** `acao`: "approve" | "reject". */
   async groupRequestParticipantsUpdate(jid, participantes, acao) {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     const metodos = { approve: "approveMembershipRequests", reject: "rejectMembershipRequests" };
     const metodo = metodos[acao];
     if (!metodo) throw new Error(`Ação inválida para pedidos de entrada: ${acao}`);
@@ -737,36 +758,36 @@ export class SessaoWhatsApp {
 
   /** Mensagens temporárias do grupo: 0 (desliga), 86400 (24h), 604800 (7 dias) ou 7776000 (90 dias). */
   async groupToggleEphemeral(jid, segundos) {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     await this.client.group.setEphemeralDuration(jid, segundos);
   }
 
   /** Quem pode adicionar membros: "admin_add" | "all_member_add". */
   async groupMemberAddMode(jid, modo) {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     await this.client.group.setMemberAddMode(jid, modo);
   }
 
   // ------------------------------------------------------------------ Comunidades
 
   async communityCreate(assunto, opcoes = {}) {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     return this.#metadadosGrupo(await this.client.group.createCommunity(assunto, opcoes));
   }
 
   async communityDeactivate(jid) {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     await this.client.group.deactivateCommunity(jid);
   }
 
   async communitySubGroups(jid) {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     return this.client.group.fetchSubGroups(jid);
   }
 
   /** `acao`: "link" | "unlink". */
   async communityLinkGroups(jid, grupos, acao, opcoes = {}) {
-    this.#garantirConectado();
+    await this.#garantirConectado();
     if (acao === "link") return this.client.group.linkSubGroups(jid, grupos);
     if (acao === "unlink") return this.client.group.unlinkSubGroups(jid, grupos, opcoes);
     throw new Error(`Ação inválida para subgrupos: ${acao}`);
