@@ -89,9 +89,25 @@ class WhatsAppService {
       }
 
       const sockAtual = this.sockets.get(sessionId);
-      if (sockAtual?.ws?.socket?.readyState === WebSocket.OPEN && getsessao.status === "connected") {
-        return { success: false, message: "Sessão já conectada" };
+      if (sockAtual?.online && getsessao.status === "connected") {
+        return { success: false, jaConectada: true, message: "Sessão já conectada" };
       }
+
+      // Conexão antiga que ficou para trás (caída ou reconectando sozinha): encerra antes de criar a nova.
+      // Duas conexões com as mesmas credenciais derrubam uma à outra (stream_error_replaced).
+      if (sockAtual) {
+        try {
+          sockAtual.ev.removeAllListeners(); // o fechamento da antiga não deve disparar outra reconexão
+          await sockAtual.end();
+        } catch (erro) {
+          logger.warn(`Sessão ${sessionId}: erro ao encerrar a conexão anterior: ${erro?.message || erro}`);
+        }
+      }
+
+      // Começa limpo: um QR Code/código antigo já não vale e faria a tela mostrar algo vencido.
+      getsessao.qrcode = null;
+      getsessao.code = null;
+      getsessao.status = "connecting";
 
       if (phoneNumber) {
         getsessao.numero = phoneNumber;

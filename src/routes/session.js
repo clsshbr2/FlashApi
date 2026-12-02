@@ -257,17 +257,44 @@ router.put("/conectar_sessao", authenticateApiKey, async (req, res) => {
     await WhatsAppService.countQrcode.set(req.sessao.apikey, 0);
 
     const conect = await WhatsAppService.createSession(req.sessao.apikey, numero)
-    await WhatsAppService.delay(4000);
-    let sessao = await WhatsAppService.GetSessao(req.sessao.apikey)
-    // Pareamento por código: espera o código ser gerado (até ~10s a mais).
-    for (let i = 0; numero && sessao && !sessao.code && i < 10; i++) {
-      await WhatsAppService.delay(1000);
+    if (!conect?.success) {
+      const sessaoAtual = await WhatsAppService.GetSessao(req.sessao.apikey)
+      return res.status(conect?.jaConectada ? 200 : 409).json({
+        success: Boolean(conect?.jaConectada),
+        message: conect?.message || "Não foi possível iniciar a conexão",
+        data: sessaoAtual
+      });
+    }
+
+    // Espera (até 30s) o QR Code / código de pareamento ficar pronto, ou a sessão conectar sozinha
+    // (credenciais ainda válidas: reconecta direto, sem QR Code).
+    const prazo = Date.now() + 30000
+    let sessao = null
+    while (Date.now() < prazo) {
+      await WhatsAppService.delay(500);
       sessao = await WhatsAppService.GetSessao(req.sessao.apikey)
+      if (!sessao) continue
+      if (sessao.status === "connected") break
+      if (numero ? sessao.code : sessao.qrcode) break
     }
     if (!sessao) {
       return res.status(500).json({
         success: false,
         message: "Erro ao buscar QRcode"
+      });
+    }
+    if (sessao.status === "connected") {
+      return res.status(200).json({
+        success: true,
+        message: "Sessão conectada (as credenciais ainda eram válidas, não precisa de QR Code)",
+        data: sessao
+      });
+    }
+    if (!(numero ? sessao.code : sessao.qrcode)) {
+      return res.status(504).json({
+        success: false,
+        message: `QR Code ainda não foi gerado (status: ${sessao.status}). Tente novamente em instantes ou consulte o status da sessão.`,
+        data: sessao
       });
     }
     return res.status(200).json({
