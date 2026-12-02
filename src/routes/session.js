@@ -6,6 +6,7 @@ import Session from "../models/Session.js";
 import logger from "../utils/logger.js";
 import authenticateApiKey from "../middleware/auth.js";
 import axios from "axios";
+import { limparDadosSessaoZapo } from "../whatsapp/store.js";
 import path from "path";
 import redis, { KEYS } from "../services/redis.js";
 
@@ -252,9 +253,22 @@ router.post("/creds", authenticateApiKey, async (req, res) => {
 //Conectar uma sessão
 router.put("/conectar_sessao", authenticateApiKey, async (req, res) => {
   try {
-    const { numero = null } = req.body
+    const { numero = null, reset = false } = req.body
     await WhatsAppService.limitReconnect.set(req.sessao.apikey, 0)
     await WhatsAppService.countQrcode.set(req.sessao.apikey, 0);
+
+    // reset: true -> descarta as credenciais guardadas e gera um QR Code novo. Necessário quando a sessão caiu
+    // por um motivo que mantém as credenciais (versão recusada, conexão substituída...) e elas já não conectam:
+    // com credenciais guardadas a zapo não gera QR Code, só tenta logar de novo.
+    if (reset === true || reset === "true") {
+      const atual = WhatsAppService.sockets.get(req.sessao.apikey)
+      if (atual) {
+        try { atual.ev.removeAllListeners(); await atual.end() } catch { }
+        WhatsAppService.sockets.delete(req.sessao.apikey)
+      }
+      await limparDadosSessaoZapo(req.sessao.apikey)
+      logger.info(`Sessão ${req.sessao.apikey}: credenciais descartadas (reset) para gerar novo QR Code`)
+    }
 
     const conect = await WhatsAppService.createSession(req.sessao.apikey, numero)
     if (!conect?.success) {
@@ -291,9 +305,10 @@ router.put("/conectar_sessao", authenticateApiKey, async (req, res) => {
       });
     }
     if (!(numero ? sessao.code : sessao.qrcode)) {
+      logger.warn(`Sessão ${req.sessao.apikey}: sem QR Code após 30s (status: ${sessao.status}). Use "reset": true para descartar as credenciais.`)
       return res.status(504).json({
         success: false,
-        message: `QR Code ainda não foi gerado (status: ${sessao.status}). Tente novamente em instantes ou consulte o status da sessão.`,
+        message: `QR Code ainda não foi gerado (status: ${sessao.status}). Tente novamente; se continuar, envie "reset": true no corpo para descartar as credenciais antigas e gerar um QR novo.`,
         data: sessao
       });
     }
