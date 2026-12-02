@@ -657,6 +657,43 @@ Rotas em `src/routes/chat.js` — todas exigem o header `apikey` da sessão.
 
 **Mídia recebida:** `/api/chat/media` entrega o arquivo em fluxo (sem carregar tudo na memória), com o tipo e o nome certos. Se a mídia for antiga e já tiver expirado no servidor do WhatsApp, a API pede ao aparelho de origem que a envie de novo, automaticamente; se não for mais possível, responde **410**.
 
+#### Opções de `send-interactiveMessage` e `send-carouselMessage`
+
+Além do corpo da mensagem, as duas rotas aceitam estes campos opcionais:
+
+| Campo | Valores | O que faz |
+| ----- | ------- | --------- |
+| `wrapper` | `"viewOnce"` (ou `true`) · `"ephemeral"` · `"contexto"` · *(omitido)* | Envelope da mensagem, para clientes que não mostram os botões sem ele (principalmente o iPhone). Veja a tabela abaixo. |
+| `copyInBody` | `true` | Repete o código de cada botão de copiar (`cta_copy`) no fim do texto. Quem não vê o botão (ex.: WhatsApp Web) ainda consegue copiar segurando a mensagem. |
+| `messageVersion` | número (padrão `1`) · `null` | Versão do fluxo nativo (só `send-interactiveMessage`). `null` envia sem o campo, para testes. |
+| `messageParamsJson` | objeto ou texto JSON | Parâmetros extras do fluxo, repassados como vierem (só `send-interactiveMessage`). |
+| `delay` | ms (padrão `1200`) | Espera antes de enviar, simulando "digitando…". |
+
+**Opções do `wrapper`:**
+
+| `wrapper` | O que envia | Observações |
+| ---------- | ---------- | ----------- |
+| *(omitido)* | A mensagem direta, sem envelope | No iPhone os botões às vezes não aparecem |
+| `"viewOnce"` ou `true` | `viewOnceMessage` + contexto de dispositivos | Aparece no iPhone. No **aparelho que enviou** surge o aviso "mensagem de visualização única de outro dispositivo"; o destinatário não vê o aviso |
+| `"ephemeral"` | `ephemeralMessage` + contexto de dispositivos | Não marca como visualização única. Teste primeiro neste |
+| `"contexto"` | Só o contexto de dispositivos, sem envelope | O mais leve |
+
+> Não há como garantir qual funciona em cada versão do WhatsApp (Android, iPhone e Web). Teste enviando a mesma mensagem com cada `wrapper` para um número aberto nos três. Os botões interativos enviados por contas que não são da API oficial do WhatsApp Business costumam **não aparecer no WhatsApp Web**; por isso vale usar `copyInBody: true` nos botões de copiar.
+
+**Botão de copiar (`cta_copy`):** `copy_code` e `id` são sempre convertidos para texto (o iPhone ignora o toque quando o código chega como número) e `copy_code` é obrigatório. No carrossel a ação é `{ "type": "copy", "text": "Copiar", "code": "..." }`.
+
+```json
+{
+  "jid": "5521999999999",
+  "wrapper": "ephemeral",
+  "copyInBody": true,
+  "body": { "text": "Pix copia e cola:" },
+  "buttons": [
+    { "name": "cta_copy", "buttonParamsJson": { "display_text": "Copiar código Pix", "copy_code": "00020126..." } }
+  ]
+}
+```
+
 ### Contatos
 
 Rotas em `src/routes/contact.js`.
