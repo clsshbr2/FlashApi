@@ -1,69 +1,15 @@
 import express from "express";
 import authenticateApiKey from "../middleware/auth.js";
-import BaileysService from "../services/BaileysService.js";
-import Store from "../models/Store.js";
+import WhatsAppService from "../services/WhatsAppService.js";
 
 import logger from "../utils/logger.js";
-import Chats from "../models/chats.js";
-import { downloadMediaMessage, generateWAMessageFromContent, prepareWAMessageMedia, proto, WAProto } from "@whiskeysockets/baileys";
-import axios from "axios";
-import { Sticker } from "wa-sticker-formatter";
-import ffmpeg from "fluent-ffmpeg";
-import ffmpegInstaller from "@ffmpeg-installer/ffmpeg";
-import fs from "fs";
-import os from "os";
-import path from "path";
+import { listarChats, listarMensagens, obterMensagem, TIPOS_CHATS } from "../whatsapp/store.js";
+import { extrairMidia } from "../whatsapp/utils.js";
+import { rotaSessao } from "./rotaSessao.js";
 import { sendMessage } from "../services/messageService.js";
 import { sendButton, sendCarousel, sendinteractiveMessage, sendList } from "../services/buttonsService.js";
-import Message from "../models/Message.js";
-ffmpeg.setFfmpegPath(ffmpegInstaller.path);
 
 const router = express.Router();
-
-//Criar sticker a partir de uma URL ou base64 usando wa-sticker-formatter
-async function createSticker(input) {
-  try {
-    let imageBuffer;
-
-    if (typeof input === "string" && input.startsWith("data:")) {
-      const base64Data = input.split(",")[1];
-      imageBuffer = Buffer.from(base64Data, "base64");
-    } else {
-      imageBuffer = input;
-    }
-
-    const sticker = new Sticker(imageBuffer, {
-      pack: "Flash API",
-      author: "Store",
-      type: "full",
-      quality: 100,
-    });
-
-    return await sticker.toBuffer();
-  } catch (error) {
-    console.error("Erro ao criar sticker:", error);
-    return false;
-  }
-}
-
-// Converter áudio para formato Opus usando ffmpeg
-async function converterParaOpus(buffer) {
-  const input = path.join(os.tmpdir(), `${Date.now()}.mp3`);
-  const output = path.join(os.tmpdir(), `${Date.now()}.ogg`);
-
-  await fs.promises.writeFile(input, buffer);
-
-  await new Promise((resolve, reject) => {
-    ffmpeg(input).audioCodec("libopus").format("ogg").on("end", resolve).on("error", reject).save(output);
-  });
-
-  const result = await fs.promises.readFile(output);
-
-  fs.unlink(input, () => { });
-  fs.unlink(output, () => { });
-
-  return result;
-}
 
 router.post("/send-text", authenticateApiKey, async (req, res) => {
   try {
@@ -288,7 +234,6 @@ router.post("/send-buttons", authenticateApiKey, async (req, res) => {
     logger.info(`Button Enviado: ${sessionId} -> ${req.body.jid}`);
 
   } catch (error) {
-    console.log(error);
     logger.error("Erro ao enviar botões:", error);
     res.status(500).json({
       success: false,
@@ -355,8 +300,7 @@ router.post("/typing", authenticateApiKey, async (req, res) => {
       });
     }
 
-    /** @type {import("@whiskeysockets/baileys").WASocket} */
-    const sock = BaileysService.sockets.get(sessionId);
+    const sock = WhatsAppService.sockets.get(sessionId);
     if (!sock) {
       return res.status(400).json({
         success: false,
@@ -365,7 +309,7 @@ router.post("/typing", authenticateApiKey, async (req, res) => {
     }
 
     if (typeof delay == "number" && delay > 0) {
-      await BaileysService.delay(parseInt(delay))
+      await WhatsAppService.delay(parseInt(delay))
     }
     if (!typing) {
       sock.sendPresenceUpdate("paused", jid);
@@ -399,8 +343,7 @@ router.post("/mark-read", authenticateApiKey, async (req, res) => {
       });
     }
 
-    /** @type {import("@whiskeysockets/baileys").WASocket} */
-    const sock = BaileysService.sockets.get(sessao.apikey);
+    const sock = WhatsAppService.sockets.get(sessao.apikey);
     if (!sock) {
       return res.status(400).json({
         success: false,
@@ -427,9 +370,9 @@ router.post("/mark-read", authenticateApiKey, async (req, res) => {
 router.get("/messages", authenticateApiKey, async (req, res) => {
   try {
     const sessionId = req.headers["apikey"];
-    const { jid, limit = 50, offset = 0 } = req.query;
+    const { jid, limit = 50, offset = 0 } = req.query; // "before" (ms) pagina para trás
 
-    const messages = await Store.getMessages(sessionId, jid, parseInt(limit), parseInt(offset));
+    const messages = await listarMensagens(sessionId, jid, parseInt(limit), req.query.before ? Number(req.query.before) : undefined);
 
     res.json({
       success: true,
@@ -464,12 +407,14 @@ router.get("/chats", authenticateApiKey, async (req, res) => {
       });
     }
 
-    const result = await Chats.FindChatsAll({
-      sessionId,
-      page,
-      limit,
-      search
-    });
+    // type: todos (padrão) | privados | grupos ; archived: true | false (sem o parâmetro, traz todas)
+    const tipo = String(req.query.type || "todos").toLowerCase();
+    if (!TIPOS_CHATS.includes(tipo)) {
+      return res.status(400).json({ success: false, message: `type deve ser: ${TIPOS_CHATS.join(", ")}` });
+    }
+    const arquivadas = req.query.archived === undefined ? undefined : req.query.archived === "true";
+
+    const result = await listarChats(sessionId, { page, limit, search, tipo, arquivadas });
 
     res.json(result);
 
@@ -484,6 +429,21 @@ router.get("/chats", authenticateApiKey, async (req, res) => {
   }
 });
 
+// Edita o texto de uma mensagem enviada por esta conta (o WhatsApp aceita até ~15 min após o envio)
+router.post("/edit", authenticateApiKey, rotaSessao(async ({ req, sock, erroValidacao }) => {
+  const { jid, messageId, text } = req.body || {};
+  if (!jid) return erroValidacao("jid é obrigatório");
+  if (!messageId) return erroValidacao("messageId é obrigatório");
+  if (typeof text !== "string" || !text.trim()) return erroValidacao("text é obrigatório");
+
+  // Só dá para editar mensagem própria: confere no histórico quando ela estiver guardado
+  const original = await obterMensagem(req.sessao.apikey, messageId);
+  if (original && !original.key?.fromMe) return erroValidacao("Só é possível editar mensagens enviadas por esta conta");
+
+  const resultado = await sock.editarMensagem(jid, messageId, text);
+  return { message: "Mensagem editada", ...resultado };
+}, "Erro ao editar a mensagem"));
+
 router.delete("/delete/:id_message", authenticateApiKey, async (req, res) => {
   try {
     const sessao = req.sessao;
@@ -496,7 +456,7 @@ router.delete("/delete/:id_message", authenticateApiKey, async (req, res) => {
       });
     }
 
-    const get_message = await Message.getMessage(sessao.apikey, id_message);
+    const get_message = await obterMensagem(sessao.apikey, id_message);
 
     if (!get_message) {
       return res.json({
@@ -507,13 +467,12 @@ router.delete("/delete/:id_message", authenticateApiKey, async (req, res) => {
     }
 
     const key = {
-      id: get_message.mensagem_id,
-      remoteJid: get_message.remotejid,
-      fromMe: get_message.fromme ? true : false,
-      participant: get_message.participant || undefined,
+      id: get_message.key.id,
+      remoteJid: get_message.key.remoteJid,
+      fromMe: get_message.key.fromMe,
+      participant: get_message.key.participant,
     };
-    /** @type {import("@whiskeysockets/baileys").WASocket} */
-    const sock = BaileysService.sockets.get(sessao.apikey)
+    const sock = WhatsAppService.sockets.get(sessao.apikey)
     if (!sock) {
       return res.json({
         success: false,
@@ -522,7 +481,7 @@ router.delete("/delete/:id_message", authenticateApiKey, async (req, res) => {
       });
     }
 
-    const delete_msg = await sock.sendMessage(get_message.remotejid, { delete: key });
+    const delete_msg = await sock.sendMessage(key.remoteJid, { delete: key });
     if (!delete_msg) {
       return res.json({
         success: false,
@@ -544,10 +503,71 @@ router.delete("/delete/:id_message", authenticateApiKey, async (req, res) => {
   }
 });
 
-//Converter midia em base64
+// ---------------------------------------------------------------- Mídia recebida
+
+/**
+ * Envia a mídia de uma mensagem como ARQUIVO (stream), com o tipo e o nome certos.
+ * `?download=1` força o download (attachment); sem ele, o navegador exibe (inline).
+ */
+async function responderMidia(req, res, { message, key }) {
+  const info = extrairMidia(message);
+  if (!info) return res.status(400).json({ success: false, message: "A mensagem não tem mídia (imagem, vídeo, áudio, documento ou figurinha)" });
+
+  const sock = WhatsAppService.sockets.get(req.sessao.apikey);
+  if (!sock) return res.status(400).json({ success: false, message: "Sessão desconectada" });
+
+  let stream;
+  try {
+    stream = await sock.abrirMidia(message, { chave: key });
+  } catch (error) {
+    if (error?.midiaIndisponivel) return res.status(410).json({ success: false, message: error.message });
+    logger.warn(`Falha ao baixar mídia (${key?.id || "sem id"}): ${error?.message || error}`);
+    return res.status(502).json({ success: false, message: `Não foi possível baixar a mídia: ${error?.message || error}` });
+  }
+
+  const disposicao = req.query.download === "1" || req.query.download === "true" ? "attachment" : "inline";
+  res.setHeader("Content-Type", info.mimetype);
+  res.setHeader("Content-Disposition", `${disposicao}; filename*=UTF-8''${encodeURIComponent(info.fileName)}`);
+  // A mídia de uma mensagem nunca muda: o navegador pode guardar por 1 dia
+  res.setHeader("Cache-Control", "private, max-age=86400");
+
+  // Cliente desistiu no meio: libera a conexão com o servidor de mídia do WhatsApp
+  res.on("close", () => stream.destroy());
+  stream.on("error", (erro) => {
+    logger.warn(`Erro no meio do download da mídia (${key?.id || "sem id"}): ${erro?.message || erro}`);
+    res.destroy(erro);
+  });
+  stream.pipe(res);
+}
+
+// Mídia de uma mensagem guardada (pelo ID). Use direto em <img>/<audio>/<video> do seu backend.
+router.get("/media/:messageId", authenticateApiKey, async (req, res) => {
+  try {
+    const mensagem = await obterMensagem(req.sessao.apikey, req.params.messageId);
+    if (!mensagem) return res.status(404).json({ success: false, message: "Mensagem não encontrada" });
+    if (!mensagem.message) return res.status(422).json({ success: false, message: "Conteúdo da mensagem indisponível" });
+    return await responderMidia(req, res, mensagem);
+  } catch (error) {
+    logger.error("Erro ao baixar mídia:", error);
+    if (!res.headersSent) res.status(500).json({ success: false, message: error.message || "Erro interno do servidor" });
+  }
+});
+
+// Mídia a partir do objeto da mensagem (como chegou no webhook): { message, key? }
+router.post("/media", authenticateApiKey, async (req, res) => {
+  try {
+    const { message, key } = req.body || {};
+    if (!message) return res.status(400).json({ success: false, message: "message é obrigatório" });
+    return await responderMidia(req, res, { message, key });
+  } catch (error) {
+    logger.error("Erro ao baixar mídia:", error);
+    if (!res.headersSent) res.status(500).json({ success: false, message: error.message || "Erro interno do servidor" });
+  }
+});
+
+//Converter midia em base64 (prefira GET /media/:messageId para arquivos grandes)
 router.post("/midiaToBase64", authenticateApiKey, async (req, res) => {
   try {
-    const sessionId = req.headers["apikey"];
     const { message } = req.body;
 
     if (!message) {
@@ -556,18 +576,23 @@ router.post("/midiaToBase64", authenticateApiKey, async (req, res) => {
         message: "message é obrigatório",
       });
     }
-    if (!message?.imageMessage && !message?.videoMessage && !message?.audioMessage) {
+    // Aceita qualquer mídia (imagem, vídeo, áudio, documento, figurinha), inclusive dentro de
+    // mensagem temporária / visualização única
+    const info = extrairMidia(message);
+    if (!info) {
       return res.status(400).json({
         success: false,
         message: "Tipo de mídia inválido",
       });
     }
-    const buffer = await downloadMediaMessage({ message }, "buffer");
+    const sock = WhatsAppService.sockets.get(req.sessao.apikey);
+    if (!sock) {
+      return res.status(400).json({ success: false, message: "Sessão desconectada" });
+    }
+    const buffer = await sock.baixarMidia(message);
 
     const base64 = buffer.toString("base64");
-    const mime = message.imageMessage?.mimetype || message.videoMessage?.mimetype || message.audioMessage?.mimetype;
-
-    const dataUrl = `data:${mime};base64,${base64}`;
+    const dataUrl = `data:${info.mimetype};base64,${base64}`;
 
     res.json({
       success: true,
