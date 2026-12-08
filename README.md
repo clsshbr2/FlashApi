@@ -49,6 +49,7 @@ Gerencie centenas de instâncias do WhatsApp de forma independente, com autentic
   - [Grupos](#grupos)
   - [Perfil](#perfil)
   - [Privacidade](#privacidade)
+  - [Canais e Status](#canais-e-status)
   - [Chamadas de Voz](#chamadas-de-voz)
   - [Configurações](#configurações)
   - [Sistema](#sistema)
@@ -438,6 +439,45 @@ Vale para o webhook global e para os webhooks das sessões. Quando todas as tent
 | `ENABLE_WEBSOCKET`        | `false`              | Habilita o broadcast global via WebSocket      |
 | `GLOBAL_WEBSOCKET_SECRET` | _(chave de exemplo)_ | Chave usada para autenticar clientes WebSocket |
 
+### Canais e Status
+
+Rotas em `src/routes/channel.js` — header `apikey` da sessão. O `jid` de um canal termina em `@newsletter`.
+
+| Método   | Endpoint                      | Descrição |
+| -------- | ----------------------------- | --------- |
+| `GET`    | `/api/channel/list`           | Canais que a conta segue ou administra |
+| `GET`    | `/api/channel/info`           | Dados de um canal (`?jid=` ou `?invite=` com o link ou código) |
+| `GET`    | `/api/channel/search`         | Busca no diretório (`q`, `limit`, `cursor`) |
+| `POST`   | `/api/channel/follow`         | Segue um canal (`{ jid }` ou `{ invite }`) |
+| `POST`   | `/api/channel/unfollow`       | Deixa de seguir (`{ jid }`) |
+| `POST`   | `/api/channel/mute`           | Silencia ou reativa (`{ jid, mute }`) |
+| `POST`   | `/api/channel/create`         | Cria um canal (`{ name, description?, picture? }`) |
+| `PUT`    | `/api/channel/update`         | Altera nome, descrição ou foto (`"picture": null` remove) |
+| `DELETE` | `/api/channel/delete`         | Apaga o canal (`{ jid, "confirm": true }`; não tem volta) |
+| `GET`    | `/api/channel/messages`       | Mensagens do canal (`jid`, `limit` até 100, `before` = `serverId`) |
+| `POST`   | `/api/channel/react`          | Reage (`{ jid, serverId, emoji }`; `emoji: ""` remove) |
+| `POST`   | `/api/channel/edit-message`   | Edita uma mensagem do seu canal (`{ jid, messageId, text }`) |
+| `POST`   | `/api/channel/delete-message` | Apaga uma mensagem do seu canal (`{ jid, messageId }`) |
+| `POST`   | `/api/channel/live-updates`   | Assina reações e visualizações ao vivo por alguns minutos (`{ jid }`) |
+
+**Enviar num canal** (você precisa ser admin): use as rotas normais, como `/api/chat/send-text` ou `/api/chat/send-image`, com `"jid": "120363000000000000@newsletter"`.
+
+**Receber:** mensagens de canais chegam em `messages_upsert`, com `key.remoteJid` terminando em `@newsletter` e `key.serverId`. Reações e visualizações chegam em `newsletter_reaction` e `newsletter_view`; edições, exclusões e votos em `newsletter_message_update`; mudanças no canal em `newsletter_participants_update` e `newsletter_settings_update`.
+
+**Status (stories):** envie pelas rotas de mensagem com `"jid": "status@broadcast"` e a lista de destinatários em `statusJidList`:
+
+```json
+{
+  "jid": "status@broadcast",
+  "text": "Promoção de hoje!",
+  "statusJidList": ["5521999999999@s.whatsapp.net"],
+  "backgroundArgb": "#25D366",
+  "font": 2
+}
+```
+
+Para **receber** os status dos contatos, use `IGNORE_BROADCAST=false` no `.env`.
+
 ### Chamadas de Voz
 
 | Variável                         | Padrão  | Descrição                                                                                 |
@@ -663,29 +703,31 @@ Além do corpo da mensagem, as duas rotas aceitam estes campos opcionais:
 
 | Campo | Valores | O que faz |
 | ----- | ------- | --------- |
-| `wrapper` | `"viewOnce"` (ou `true`) · `"ephemeral"` · `"contexto"` · *(omitido)* | Envelope da mensagem, para clientes que não mostram os botões sem ele (principalmente o iPhone). Veja a tabela abaixo. |
+| `wrapper` | `"viewOnce"` (ou `true`) · `"ephemeral"` · `"contexto"` · `"viewOnceV2"` · `"documentWithCaption"` · `false` · *(omitido = `"viewOnce"`)* | Envelope da mensagem, para clientes que não mostram os botões sem ele (principalmente o iPhone). Veja a tabela abaixo. |
 | `copyInBody` | `true` | Repete o código de cada botão de copiar (`cta_copy`) no fim do texto. Quem não vê o botão (ex.: WhatsApp Web) ainda consegue copiar segurando a mensagem. |
 | `messageVersion` | número (padrão `1`) · `null` | Versão do fluxo nativo (só `send-interactiveMessage`). `null` envia sem o campo, para testes. |
 | `messageParamsJson` | objeto ou texto JSON | Parâmetros extras do fluxo, repassados como vierem (só `send-interactiveMessage`). |
 | `delay` | ms (padrão `1200`) | Espera antes de enviar, simulando "digitando…". |
+| `bizBot` | `true` (padrão: desligado) | Experimental: acrescenta o nó `bot biz_bot` em conversas privadas. Nos testes a mensagem **não foi entregue**; deixe desligado. |
 
 **Opções do `wrapper`:**
 
 | `wrapper` | O que envia | Observações |
 | ---------- | ---------- | ----------- |
-| *(omitido)* | A mensagem direta, sem envelope | No iPhone os botões às vezes não aparecem |
-| `"viewOnce"` ou `true` | `viewOnceMessage` + contexto de dispositivos | Aparece no iPhone. No **aparelho que enviou** surge o aviso "mensagem de visualização única de outro dispositivo"; o destinatário não vê o aviso |
-| `"ephemeral"` | `ephemeralMessage` + contexto de dispositivos | Não marca como visualização única. Teste primeiro neste |
-| `"contexto"` | Só o contexto de dispositivos, sem envelope | O mais leve |
+| *(omitido)* | Igual a `"viewOnce"` (padrão) | |
+| `false` ou `"nenhum"` | A mensagem direta, sem envelope | No iPhone os botões às vezes não aparecem |
+| `"viewOnce"` ou `true` | `viewOnceMessage` + contexto de dispositivos | **Padrão.** Chega no iPhone e no Android. No **aparelho que enviou** surge o aviso "mensagem de visualização única de outro dispositivo"; o destinatário não vê o aviso |
+| `"ephemeral"` | `ephemeralMessage` + contexto de dispositivos | Não marca como visualização única |
+| `"contexto"` | Só o contexto de dispositivos, sem envelope | O mais leve. Nos testes apareceu no Android e no Web, mas não chegou no iPhone |
+| `"viewOnceV2"`, `"documentWithCaption"` | Outros envelopes do proto do WhatsApp | Para testar no iPhone; sem garantia |
 
-> Não há como garantir qual funciona em cada versão do WhatsApp (Android, iPhone e Web). Teste enviando a mesma mensagem com cada `wrapper` para um número aberto nos três. Os botões interativos enviados por contas que não são da API oficial do WhatsApp Business costumam **não aparecer no WhatsApp Web**; por isso vale usar `copyInBody: true` nos botões de copiar.
+> Não há como garantir qual funciona em cada versão do WhatsApp (Android, iPhone e Web). Teste enviando a mesma mensagem com cada `wrapper` para um número aberto nos três. Com o padrão `viewOnce`, o WhatsApp Web **não mostra os botões** (aparece o aviso de visualização única); por isso vale usar `copyInBody: true` nos botões de copiar.
 
 **Botão de copiar (`cta_copy`):** `copy_code` e `id` são sempre convertidos para texto (o iPhone ignora o toque quando o código chega como número) e `copy_code` é obrigatório. No carrossel a ação é `{ "type": "copy", "text": "Copiar", "code": "..." }`.
 
 ```json
 {
   "jid": "5521999999999",
-  "wrapper": "ephemeral",
   "copyInBody": true,
   "body": { "text": "Pix copia e cola:" },
   "buttons": [
@@ -957,6 +999,8 @@ Formato do payload recebido:
 
 Principais eventos disponíveis (configuráveis via `GLOBAL_WEBHOOK_EVENTS` ou por sessão em `events`):
 
+**De qual aparelho veio a mensagem:** cada mensagem em `messages_upsert` traz `devicePlatform` (`ios`, `android`, `web`, `desktop` ou `unknown`) e `deviceId` (0 é o celular principal; outros números são aparelhos vinculados, como o Web). A plataforma é **deduzida do formato do ID da mensagem**, então é uma estimativa; o WhatsApp não informa isso de forma oficial.
+
 `connection_update` · `qr_updated` · `creds_update` · `messages_upsert` · `messages_update` · `messages_delete` · `messages_reaction` · `message_receipt_update` · `chats_upsert` · `chats_update` · `chats_delete` · `contacts_upsert` · `contacts_update` · `groups_upsert` · `groups_update` · `group_participants_update` · `presence_update` · `call` · `call_update` · `labels_edit` · `blocklist_update` · entre outros.
 
 **Eventos novos ou ampliados na 1.0.8:**
@@ -1024,6 +1068,7 @@ const ws = new WebSocket("ws://localhost:3000/ws", [], {
       "newsletter_view",
       "newsletter_participants_update",
       "newsletter_settings_update",
+      "newsletter_message_update",
 
       "settings_update",
     ]),

@@ -25,6 +25,7 @@ import { criarErroConexao, CODIGO_DESCONECTADO, CODIGO_DESLOGADO, MENSAGEM_LOGOU
 import { base64ParaBinario, desembrulharMensagem, extrairMidia, gerarIdMensagem, normalizarJid, paraJsonApi, resolverMidia, somenteDigitos } from "./utils.js";
 import { criarPluginVoip, GerenciadorChamadas } from "./chamadas.js";
 import { versaoAtualWa } from "./versaoWa.js";
+import { lerMensagensCanal } from "./canais.js";
 
 const WS_ABERTO = 1; // WebSocket.OPEN
 const WS_FECHADO = 3; // WebSocket.CLOSED
@@ -305,11 +306,15 @@ export class SessaoWhatsApp {
    * Envia uma mensagem já em formato proto (usado por listas/botões). Retorna o id.
    * A zapo monta sozinha os "nós biz" necessários para listas, botões e fluxos nativos.
    */
-  async enviarProto(jid, mensagemProto, { id: idPersonalizado } = {}) {
+  async enviarProto(jid, mensagemProto, { id: idPersonalizado, botBiz = false } = {}) {
     await this.#garantirConectado();
     const destino = normalizarJid(jid);
     const id = idPersonalizado || gerarIdMensagem();
-    const resultado = await this.#enviarComRetentativa(() => this.client.message.send(destino, mensagemProto, { id }));
+    const resultado = await this.#enviarComRetentativa(() => this.client.message.send(destino, mensagemProto, {
+      id,
+      // Nó <bot biz_bot="1"/> do stanza: faz os botões nativos aparecerem no iPhone/Android em conversas privadas
+      ...(botBiz && !destino.endsWith("@g.us") ? { customNodes: [{ tag: "bot", attrs: { biz_bot: "1" }, content: undefined }] } : {}),
+    }));
     const mensagem = this.#montarMensagemEnviada(destino, resultado?.id || id, mensagemProto);
     return mensagem;
   }
@@ -471,6 +476,87 @@ export class SessaoWhatsApp {
     if (resultado?.url) return resultado.url;
     if (resultado?.directPath) return `https://pps.whatsapp.net${resultado.directPath}`;
     return undefined;
+  }
+
+  // ------------------------------------------------------------ Canais (newsletter)
+
+  /** Coordenador de canais da zapo, já com a conexão garantida. */
+  async #canais() {
+    await this.#garantirConectado();
+    return this.client.newsletter;
+  }
+
+  async newsletterList() {
+    const canais = await this.#canais();
+    try {
+      return paraJsonApi(await canais.listSubscribed());
+    } catch (erro) {
+      if (/query timeout/i.test(erro?.message || "")) {
+        throw Object.assign(
+          new Error("O WhatsApp não respondeu à lista de canais (tempo esgotado). Tente de novo; se continuar, use /api/channel/info com o link do canal."),
+          { amigavel: true, causa: erro.message },
+        );
+      }
+      throw erro;
+    }
+  }
+
+  async newsletterInfo(jid) {
+    return paraJsonApi(await (await this.#canais()).fetch(jid));
+  }
+
+  async newsletterByInvite(codigo) {
+    return paraJsonApi(await (await this.#canais()).fetchByInvite(codigo));
+  }
+
+  async newsletterSearch(opcoes) {
+    return paraJsonApi(await (await this.#canais()).searchDirectory(opcoes));
+  }
+
+  async newsletterFollow(jid) {
+    await (await this.#canais()).follow(jid);
+  }
+
+  async newsletterUnfollow(jid) {
+    await (await this.#canais()).unfollow(jid);
+  }
+
+  async newsletterMute(jid, mudo) {
+    await (await this.#canais()).mute({ newsletterJid: jid, mute: mudo });
+  }
+
+  async newsletterCreate(dados) {
+    return paraJsonApi(await (await this.#canais()).create(dados));
+  }
+
+  async newsletterUpdate(jid, dados) {
+    return paraJsonApi(await (await this.#canais()).update(jid, dados));
+  }
+
+  async newsletterDelete(jid) {
+    await (await this.#canais()).delete(jid);
+  }
+
+  async newsletterMessages(jid, { count, before } = {}) {
+    const resposta = await (await this.#canais()).fetchMessages({ newsletterJid: jid, count, before });
+    return lerMensagensCanal(resposta, jid);
+  }
+
+  /** Reage a uma mensagem do canal (emoji vazio remove a reação). */
+  async newsletterReact(jid, serverId, emoji) {
+    await (await this.#canais()).react({ newsletterJid: jid, parentMessageServerId: serverId, reactionCode: emoji, revoke: !emoji });
+  }
+
+  async newsletterEditMessage(jid, idMensagem, texto) {
+    await (await this.#canais()).editMessage(jid, idMensagem, { type: "text", text: texto });
+  }
+
+  async newsletterRevokeMessage(jid, idMensagem) {
+    await (await this.#canais()).revoke({ newsletterJid: jid, originalMessageId: idMensagem });
+  }
+
+  async newsletterSubscribeLiveUpdates(jid) {
+    return (await this.#canais()).subscribeLiveUpdates(jid);
   }
 
   // ------------------------------------------------------ Perfil da conta conectada

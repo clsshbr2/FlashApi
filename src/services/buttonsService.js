@@ -79,15 +79,21 @@ function textoComCodigos(texto, codigos, ativo) {
  *  - true | "viewOnce": viewOnceMessage + messageContextInfo. Funciona no iPhone, mas o seu aparelho mostra
  *    "Você enviou uma mensagem de visualização única de outro dispositivo".
  *  - "contexto": só messageContextInfo (deviceListMetadata) no nível superior, sem envelope.
+ *  - "viewOnceV2" | "documentWithCaption": outros envelopes do proto, para testar no iPhone.
  *  - "ephemeral": ephemeralMessage + messageContextInfo (não marca como visualização única).
- * Sem o campo, envia direto, sem envelope.
+ * Sem o campo, usa "viewOnce" (padrão: é o único que chega no iPhone, Android e mostra no Web com copyInBody). Para enviar direto, sem envelope, use false ou "nenhum".
  */
 const CONTEXTO_DISPOSITIVOS = { deviceListMetadata: {}, deviceListMetadataVersion: 2 };
 const comEnvelope = (mensagem, data) => {
-    const tipo = data?.wrapper === true ? "viewOnce" : data?.wrapper;
+    const w = data?.wrapper;
+    const tipo = w === true ? "viewOnce" : w === undefined || w === null || w === "" ? "viewOnce" : w;
     switch (tipo) {
         case "viewOnce":
             return { viewOnceMessage: { message: { messageContextInfo: CONTEXTO_DISPOSITIVOS, ...mensagem } } };
+        case "viewOnceV2":
+            return { viewOnceMessageV2: { message: { messageContextInfo: CONTEXTO_DISPOSITIVOS, ...mensagem } } };
+        case "documentWithCaption":
+            return { documentWithCaptionMessage: { message: { messageContextInfo: CONTEXTO_DISPOSITIVOS, ...mensagem } } };
         case "ephemeral":
             return { ephemeralMessage: { message: { messageContextInfo: CONTEXTO_DISPOSITIVOS, ...mensagem } } };
         case "contexto":
@@ -101,12 +107,12 @@ const comEnvelope = (mensagem, data) => {
  * Envia o proto simulando "digitando" antes e "pausado" depois.
  * Retorna o id da mensagem enviada.
  */
-async function enviarComPresenca(sock, jid, mensagemProto, atraso) {
+async function enviarComPresenca(sock, jid, mensagemProto, atraso, botBiz = false) {
     await WhatsAppService.delay(atraso);
     await sock.sendPresenceUpdate("composing", jid);
     await WhatsAppService.delay(1200);
     // Passa por proto.Message (encode/decode): valida os campos e envia exatamente o que vai para o fio.
-    const id = await sock.enviarProto(jid, proto.Message.decode(proto.Message.encode(mensagemProto).finish()));
+    const id = await sock.enviarProto(jid, proto.Message.decode(proto.Message.encode(mensagemProto).finish()), { botBiz });
     await WhatsAppService.delay(100);
     await sock.sendPresenceUpdate("paused", jid);
     return id;
@@ -242,7 +248,7 @@ export const sendinteractiveMessage = (sessionId, data) =>
             }
         };
 
-        return enviarComPresenca(sock, jid, comEnvelope(mensagem, data), atrasoDaRequisicao(data));
+        return enviarComPresenca(sock, jid, comEnvelope(mensagem, data), atrasoDaRequisicao(data), data?.bizBot === true);
     });
 
 // ----------------------------------------------------------------- Carrossel
@@ -320,5 +326,5 @@ export const sendCarousel = (sessionId, data) =>
             }
         };
 
-        return enviarComPresenca(sock, jid, comEnvelope(mensagem, data), atrasoDaRequisicao(data));
+        return enviarComPresenca(sock, jid, comEnvelope(mensagem, data), atrasoDaRequisicao(data), data?.bizBot === true);
     });

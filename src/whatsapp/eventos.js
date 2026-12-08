@@ -22,6 +22,7 @@ import { Boom } from "@hapi/boom";
 import redis, { KEYS } from "../services/redis.js";
 import logger from "../utils/logger.js";
 import { paraJsonApi, somenteDigitos } from "./utils.js";
+import { converterAtualizacaoCanal, converterNotificacaoCanal } from "./canais.js";
 
 // Códigos de status de desconexão, usados por
 // connection_update.js para decidir entre reconectar ou remover a sessão.
@@ -68,10 +69,31 @@ function aprenderMapaLidDaChave(sessionId, chave) {
   }
 }
 
+/**
+ * Plataforma de quem enviou, deduzida do formato do ID da mensagem (o WhatsApp não informa isso de outra forma):
+ * "ios", "web", "android" ou "desktop"; "unknown" quando o formato não é reconhecido. É uma estimativa.
+ */
+export function plataformaPeloId(id) {
+  if (typeof id !== "string") return "unknown";
+  if (/^3A.{18}$/.test(id)) return "ios";
+  if (/^3E.{20}$/.test(id)) return "web";
+  if (/^(.{21}|.{32})$/.test(id)) return "android";
+  if (/^(3F|.{18}$)/.test(id)) return "desktop";
+  return "unknown";
+}
+
+/** Número do aparelho no JID (`5511...:12@s.whatsapp.net` → 12). 0 é o celular principal. */
+function numeroAparelho(jid) {
+  const m = /^[^:@]+:(d+)@/.exec(jid || "");
+  return m ? Number(m[1]) : 0;
+}
+
 /** Converte a mensagem recebida da zapo para o formato de mensagem publicado pela API. */
 function paraMensagemApi(evento) {
   const k = evento.key || {};
   return paraJsonApi({
+    devicePlatform: plataformaPeloId(k.id),
+    deviceId: numeroAparelho(k.participant || k.remoteJid),
     key: {
       remoteJid: k.remoteJid,
       fromMe: k.fromMe,
@@ -79,6 +101,8 @@ function paraMensagemApi(evento) {
       participant: k.participant,
       remoteJidAlt: k.remoteJidAlt,
       participantAlt: k.participantAlt,
+      // Canais: o serverId é o identificador usado para reagir e paginar.
+      serverId: k.serverId,
     },
     message: evento.message,
     messageTimestamp: evento.timestampSeconds,
@@ -319,6 +343,18 @@ export function ligarEventosZapo(socket) {
       logger.error(`Erro ao converter evento de grupo (sessão ${sessionId}): ${erro?.message || erro}`);
     }
   });
+
+  // ---------------------------------------------------- Canais (newsletter)
+  const publicarCanal = (converter) => (evento) => {
+    try {
+      const convertido = converter(evento);
+      if (convertido) emitir(convertido.evento, convertido.dados);
+    } catch (erro) {
+      logger.error(`Erro ao converter evento de canal (sessão ${sessionId}): ${erro?.message || erro}`);
+    }
+  };
+  client.on("newsletter_message_update", publicarCanal(converterAtualizacaoCanal));
+  client.on("newsletter", publicarCanal(converterNotificacaoCanal));
 
   // ------------------------------------------------------------- Chamadas
   client.on("call", (evento) => {

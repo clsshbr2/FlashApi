@@ -25,7 +25,7 @@ const EVENTOS_SIMPLES = [
     "message-receipt.update",
     "blocklist.set", "blocklist.update",
     "labels.edit", "labels.association",
-    "newsletter.reaction", "newsletter.view", "newsletter-participants.update", "newsletter-settings.update",
+    "newsletter.reaction", "newsletter.view", "newsletter-participants.update", "newsletter-settings.update", "newsletter.message-update",
     "message-capping.update",
     "settings.update",
     "call.update", // andamento das chamadas de voz (só com ENABLE_CALLS=true)
