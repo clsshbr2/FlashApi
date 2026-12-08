@@ -102,7 +102,7 @@ const config = {
   qrcode_limite: process.env.LIMITE_QRCODE || 10,
 
   //Temp message
-  apiversao: process.env.VERSAO || '1.0.4',
+  apiversao: process.env.VERSAO || '1.0.9',
   sync_sessions: process.env.SYNC_SESSIONS == 'false' ? false : true,
   // false = não reconecta as sessões salvas ao iniciar (use em ambiente local que compartilha o banco com a produção)
   auto_iniciar_sessoes: process.env.AUTO_INICIAR_SESSOES == 'false' ? false : true,

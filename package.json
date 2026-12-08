@@ -1,6 +1,6 @@
 {
   "name": "flash-api-whatsapp",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "description": "API Multi-Sessão WhatsApp usando zapo-js com configuração global via .env",
   "main": "server.js",
   "type": "module",

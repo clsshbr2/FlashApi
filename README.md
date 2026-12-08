@@ -17,7 +17,7 @@ Gerencie centenas de instâncias do WhatsApp de forma independente, com autentic
 [![Redis](https://img.shields.io/badge/Redis-7-DC382D?style=for-the-badge&logo=redis&logoColor=white)](https://redis.io/)
 [![Docker](https://img.shields.io/badge/Docker-ready-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://www.docker.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](#-licença)
-[![Version](https://img.shields.io/badge/version-1.0.8-blueviolet?style=for-the-badge)](#-novidades-da-versão-108)
+[![Version](https://img.shields.io/badge/version-1.0.9-blueviolet?style=for-the-badge)](#-novidades-da-versão-109)
 [![Apoie com Pix](https://img.shields.io/badge/Apoie_com-Pix-32BCAD?style=for-the-badge&logo=pix&logoColor=white)](#-apoie-o-projeto)
 
 </div>
@@ -27,7 +27,7 @@ Gerencie centenas de instâncias do WhatsApp de forma independente, com autentic
 ## 📚 Sumário
 
 - [Sobre o Projeto](#-sobre-o-projeto)
-- [Novidades da versão 1.0.8](#-novidades-da-versão-108)
+- [Novidades da versão 1.0.9](#-novidades-da-versão-109)
 - [Principais Recursos](#-principais-recursos)
 - [Arquitetura](#-arquitetura)
 - [Fluxo de Funcionamento](#-fluxo-de-funcionamento)
@@ -86,7 +86,21 @@ O projeto foi pensado para cenários de **multi-tenant/multi-atendimento**, ofer
 
 ---
 
-## 🆕 Novidades da versão 1.0.8
+## 🆕 Novidades da versão 1.0.9
+
+| Área | O que mudou |
+| ---- | ----------- |
+| 📢 **Canais** | Listar, buscar, seguir, criar e gerenciar canais, publicar, reagir e receber os eventos. Veja [Canais e Status](#canais-e-status). |
+| 🟢 **Status** | Rotas próprias para texto, imagem, vídeo e áudio, com marcação de pessoas e grupos. |
+| 🏷️ **Etiquetas** | Etiquetas do WhatsApp Business e seus eventos. |
+| 💬 **Conversas** | Arquivar, fixar e silenciar. |
+| 📡 **Eventos ao vivo** | Página `/manager/websocket` com tudo que vai para o webhook e o WebSocket. |
+| 📱 **Origem** | `devicePlatform` (estimado) e `deviceId` nas mensagens recebidas. |
+| 🔘 **Botões** | Opções de `wrapper` (padrão `viewOnce`, que chega no iPhone), `copyInBody` e botão de copiar mais tolerante. |
+| 📊 **Enquetes** | Votos com o nome das opções escolhidas. |
+| 🛠️ **Estabilidade** | Versão do WhatsApp Web atualizada sozinha, correção do QR Code nulo, nova tentativa quando faltam as chaves do contato e testador de endpoints corrigido. |
+
+### Versão 1.0.8
 
 | Área                     | O que mudou                                                                                                                                                       |
 | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -381,7 +395,7 @@ Todas as variáveis abaixo devem ser definidas em um arquivo `.env` na raiz do p
 | `PORT`              | `3000`              | Porta da API                                                                       |
 | `LOG_LEVEL`         | `info`              | Nível de log da aplicação (`fatal`,`error`,`warn`,`info`,`debug`,`trace`,`silent`) |
 | `WA_LOG_LEVEL`      | `LOG_LEVEL`         | Nível de log da zapo (aceita também o antigo `BAILEYS_LOG_LEVEL`)                  |
-| `VERSAO`            | `1.0.4`             | Versão exibida pela API                                                            |
+| `VERSAO`            | `1.0.9`             | Versão exibida pela API                                                            |
 | `SYNC_SESSIONS`     | `true`              | Pede o histórico completo ao conectar (a zapo guarda mensagens, chats e contatos)  |
 | `AUTO_INICIAR_SESSOES` | `true`           | Reconecta todas as sessões salvas ao subir a API. **Use `false` em máquinas de teste que apontam para o banco de produção**, senão as sessões brigam com a instância no ar |
 | `TZ`                | `America/Sao_Paulo` | Timezone da aplicação                                                              |
