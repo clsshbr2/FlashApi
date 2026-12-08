@@ -1,0 +1,39 @@
+/* Eventos ao vivo. Usa as variáveis de futuristic-theme.css. */
+
+.ws-main { max-width: 960px; margin: 24px auto; padding: 0 16px; display: flex; flex-direction: column; gap: 12px; }
+
+.ws-bar { display: flex; flex-wrap: wrap; gap: 8px; }
+.ws-bar .form-select, .ws-bar .form-control { flex: 1 1 180px; width: auto; }
+
+.ws-status { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--text-muted); }
+.ws-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--text-dim); flex: none; }
+.ws-dot.ok { background: var(--signal-success); }
+.ws-dot.erro { background: var(--signal-danger); }
+
+.ws-empty { color: var(--text-muted); text-align: center; padding: 32px 0; margin: 0; }
+
+.ws-list { display: flex; flex-direction: column; gap: 6px; }
+
+.ws-item, .ws-help {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  padding: 8px 12px;
+}
+.ws-item summary { cursor: pointer; }
+.ws-time { color: var(--text-muted); font-family: monospace; margin: 0 10px 0 4px; }
+.ws-name { color: var(--signal-success); font-weight: 600; margin-right: 10px; }
+.ws-session { color: var(--text-dim); font-size: 0.75rem; word-break: break-all; }
+.ws-copy { margin-top: 8px; }
+
+.ws-item pre, .ws-help pre {
+  margin: 8px 0 0;
+  max-height: 420px;
+  overflow: auto;
+  font-size: 0.8rem;
+  color: inherit;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.ws-help summary { cursor: pointer; }
+.ws-help p { margin: 8px 0 0; color: var(--text-muted); }

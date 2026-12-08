@@ -367,6 +367,22 @@ router.post("/mark-read", authenticateApiKey, async (req, res) => {
   }
 });
 
+// Arquivar, fixar e silenciar conversas
+const mudarConversa = (campo, acao, mensagens) => rotaSessao(async ({ req, sock, erroValidacao }) => {
+  const { jid, [campo]: valor } = req.body || {};
+  if (!jid || typeof valor !== "boolean") return erroValidacao(`Informe "jid" e "${campo}" (true ou false)`);
+  await acao(sock, jid, valor, req.body);
+  return { message: mensagens[valor ? 0 : 1] };
+}, "Erro ao alterar a conversa");
+
+router.post("/archive", authenticateApiKey, mudarConversa("archive", (sock, jid, v) => sock.chatArchive(jid, v), ["Conversa arquivada", "Conversa desarquivada"]));
+router.post("/pin", authenticateApiKey, mudarConversa("pin", (sock, jid, v) => sock.chatPin(jid, v), ["Conversa fixada", "Conversa desafixada"]));
+router.post("/mute", authenticateApiKey, mudarConversa("mute", (sock, jid, v, { hours }) => {
+  // Sem "hours", silencia "para sempre" (o aplicativo oficial usa uma data no ano 9999)
+  const fim = Number(hours) > 0 ? Date.now() + Number(hours) * 3600000 : Date.UTC(9999, 11, 31);
+  return sock.chatMute(jid, v, fim);
+}, ["Conversa silenciada", "Conversa com som reativado"]));
+
 router.get("/messages", authenticateApiKey, async (req, res) => {
   try {
     const sessionId = req.headers["apikey"];

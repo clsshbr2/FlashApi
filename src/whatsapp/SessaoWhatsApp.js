@@ -13,7 +13,7 @@
  *   importarCredenciais.js -> importa a sessão enviada pela extensão do navegador
  */
 import { EventEmitter } from "node:events";
-import { WaClient } from "zapo-js";
+import { proto, WaClient } from "zapo-js";
 import { HttpsProxyAgent } from "https-proxy-agent";
 import { ProxyAgent } from "undici";
 import config from "../config/env.js";
@@ -26,6 +26,7 @@ import { base64ParaBinario, desembrulharMensagem, extrairMidia, gerarIdMensagem,
 import { criarPluginVoip, GerenciadorChamadas } from "./chamadas.js";
 import { versaoAtualWa } from "./versaoWa.js";
 import { lerMensagensCanal } from "./canais.js";
+import { aplicarMutacao, ligarEstadoConversas, listarEtiquetas, obterEtiqueta } from "./estadoConversas.js";
 
 const WS_ABERTO = 1; // WebSocket.OPEN
 const WS_FECHADO = 3; // WebSocket.CLOSED
@@ -56,6 +57,7 @@ export class SessaoWhatsApp {
     this.encerrado = false; // end() já foi chamado
     this.fechadoEmitido = false; // evita emitir "close" duas vezes no mesmo ciclo
     this.logoutSolicitado = false; // logout() foi chamado pela API
+    this.mencoesStatus = new Map(); // id do status -> jids marcados
     this.enviadas = new Map(); // id -> proto enviado (para devolver a mensagem completa ao enviar)
     this.chamadas = null; // GerenciadorChamadas, só com ENABLE_CALLS=true
 
@@ -142,6 +144,8 @@ export class SessaoWhatsApp {
         // A zapo guarda mensagens, chats e contatos sozinha; o histórico completo vem se SYNC_SESSIONS=true.
         history: { enabled: true, requireFullSync: config.sync_sessions },
         keepAliveIntervalMs: 10000,
+        // Traz também o que já existia ao parear (etiquetas, conversas arquivadas/fixadas)
+        chatEvents: { emitSnapshotMutations: true },
         plugins,
       },
       criarLoggerZapo({ sessionId: this.sessionId }),
@@ -154,9 +158,11 @@ export class SessaoWhatsApp {
       if (this.enviadas.size > LIMITE_MENSAGENS_ENVIADAS) {
         this.enviadas.delete(this.enviadas.keys().next().value);
       }
+      this.#guardarEnquete(evento);
     });
 
     ligarEventosZapo(this);
+    ligarEstadoConversas(this);
     if (this.client.voip) {
       this.chamadas = new GerenciadorChamadas(this);
       this.chamadas.ligarEventos();
@@ -274,6 +280,105 @@ export class SessaoWhatsApp {
     }
   }
 
+  /**
+   * O status é endereçado por LID: com o número de telefone o WhatsApp recusa o envio (ack error=400).
+   * (Nas conversas a zapo converte sozinha; no status não.) Números sem WhatsApp são descartados.
+   */
+  async #destinatariosStatus(contatos) {
+    const jids = (contatos || []).map(normalizarJid);
+    const lids = jids.filter((jid) => jid.endsWith("@lid"));
+    const telefones = jids.filter((jid) => jid.endsWith("@s.whatsapp.net")).map((jid) => somenteDigitos(jid.split("@")[0].split(":")[0]));
+    for (let i = 0; i < telefones.length; i += 500) {
+      for (const r of await this.client.profile.getLidsByPhoneNumbers(telefones.slice(i, i + 500))) {
+        if (!r.exists || !r.lidJid) continue;
+        if (r.phoneJid) registrarMapaLid(this.sessionId, r.lidJid, r.phoneJid);
+        lids.push(r.lidJid);
+      }
+    }
+    if (lids.length === 0) {
+      throw Object.assign(new Error("Nenhum dos contatos informados foi encontrado no WhatsApp"), { amigavel: true });
+    }
+    return [...new Set(lids)];
+  }
+
+  /**
+   * Pessoas e grupos marcados num status. Quem é marcado (e os participantes dos grupos)
+   * também precisa estar entre os destinatários, senão não consegue ver.
+   */
+  async #resolverMencoes(mencoes) {
+    const alvos = [];
+    const destinatarios = [];
+    for (const mencao of mencoes || []) {
+      const jid = normalizarJid(mencao);
+      if (jid.endsWith("@g.us")) {
+        const grupo = await this.client.group.queryGroupMetadata(jid);
+        destinatarios.push(...(grupo.participants || []).map((p) => p.lid || p.jid));
+        alvos.push(jid);
+      } else {
+        const [lid] = await this.#destinatariosStatus([jid]);
+        destinatarios.push(lid);
+        alvos.push(lid);
+      }
+    }
+    return { alvos, destinatarios };
+  }
+
+  /**
+   * A zapo não tem opção para marcar no status: os marcados vão dentro do nó "meta" do envio,
+   * acrescentado aqui no momento em que ela publica (usa uma parte interna da zapo).
+   */
+  #prepararMarcacaoStatus() {
+    const emissor = this.client.deps?.messageClient;
+    if (typeof emissor?.publishNode !== "function") {
+      throw Object.assign(new Error("Esta versão da zapo não permite marcar no status"), { amigavel: true });
+    }
+    if (this.emissorAjustado === emissor) return;
+    const publicar = emissor.publishNode.bind(emissor);
+    emissor.publishNode = (node, ...resto) => {
+      const alvos = node?.attrs?.to === "status@broadcast" ? this.mencoesStatus.get(node.attrs.id) : undefined;
+      if (!alvos) return publicar(node, ...resto);
+      const content = node.content.map((filho) =>
+        filho.tag === "meta"
+          ? { ...filho, content: [{ tag: "mentioned_users", attrs: {}, content: alvos.map((jid) => ({ tag: "to", attrs: { jid }, content: undefined })) }] }
+          : filho,
+      );
+      return publicar({ ...node, content }, ...resto);
+    };
+    this.emissorAjustado = emissor;
+  }
+
+  /** Avisa cada marcado ("mencionou você no status"). Devolve quem não pôde ser avisado. */
+  async #avisarMarcados(alvos, statusId) {
+    const falhas = [];
+    // A chave do status leva o autor (nosso LID, sem o número do aparelho), para o marcado conseguir abri-lo.
+    const autor = this.user?.lid?.replace(/:\d+(?=@)/, "");
+    for (const alvo of alvos) {
+      const campo = alvo.endsWith("@g.us") ? "groupStatusMentionMessage" : "statusMentionMessage";
+      const aviso = {
+        [campo]: {
+          message: {
+            protocolMessage: {
+              key: { remoteJid: "status@broadcast", fromMe: true, id: statusId, participant: autor },
+              type: proto.Message.ProtocolMessage.Type.STATUS_MENTION_MESSAGE,
+            },
+          },
+        },
+      };
+      try {
+        await this.#enviarComRetentativa(() => this.client.message.send(alvo, aviso, {
+          id: gerarIdMensagem(),
+          // A zapo não reconhece este tipo e o marcaria como "media", e o aviso não chega.
+          additionalAttributes: { type: "text" },
+          customNodes: [{ tag: "meta", attrs: { is_status_mention: "true" }, content: undefined }],
+        }));
+      } catch (erro) {
+        logger.warn(`Sessão ${this.sessionId}: não foi possível avisar ${alvo} da marcação: ${erro?.message || erro}`);
+        falhas.push(alvo);
+      }
+    }
+    return falhas;
+  }
+
   // --------------------------------------------------------------- Mensagens
 
   /**
@@ -289,17 +394,31 @@ export class SessaoWhatsApp {
     opcoes.id = id;
 
     let resultado;
+    let falhasMencao;
     if (destino === "status@broadcast") {
-      resultado = await this.#enviarComRetentativa(() => this.client.status.send({
-        content: conteudo,
-        recipients: (extras.statusJidList || []).map(normalizarJid),
-        options: opcoes,
-      }));
+      const marcados = await this.#resolverMencoes(extras.statusMentions);
+      const destinatarios = await this.#destinatariosStatus([...(extras.statusJidList || []), ...marcados.destinatarios]);
+      if (marcados.alvos.length) {
+        this.#prepararMarcacaoStatus();
+        this.mencoesStatus.set(id, marcados.alvos);
+      }
+      try {
+        resultado = await this.#enviarComRetentativa(() => this.client.status.send({
+          content: conteudo,
+          recipients: destinatarios,
+          options: opcoes,
+        }));
+      } finally {
+        this.mencoesStatus.delete(id);
+      }
+      if (marcados.alvos.length) falhasMencao = await this.#avisarMarcados(marcados.alvos, resultado?.id || id);
     } else {
       resultado = await this.#enviarComRetentativa(() => this.client.message.send(destino, conteudo, opcoes));
     }
 
-    return this.#montarMensagemEnviada(destino, resultado?.id || id, conteudo);
+    const enviada = this.#montarMensagemEnviada(destino, resultado?.id || id, conteudo);
+    if (falhasMencao?.length) enviada.mentionErrors = falhasMencao;
+    return enviada;
   }
 
   /**
@@ -317,6 +436,20 @@ export class SessaoWhatsApp {
     }));
     const mensagem = this.#montarMensagemEnviada(destino, resultado?.id || id, mensagemProto);
     return mensagem;
+  }
+
+  /**
+   * A zapo não guarda o conteúdo do que enviamos. Sem as opções da enquete, o voto chega decifrado
+   * mas sem os nomes, então a enquete enviada é salva no histórico.
+   */
+  #guardarEnquete({ id, to, message }) {
+    const conteudo = message?.ephemeralMessage?.message || message;
+    const enquete = conteudo?.pollCreationMessage || conteudo?.pollCreationMessageV2 || conteudo?.pollCreationMessageV3 || conteudo?.pollCreationMessageV5;
+    if (!enquete || !to) return;
+    this.store
+      .session(this.sessionId)
+      .messages.upsert({ id, threadJid: to, fromMe: true, timestampMs: Date.now(), messageBytes: proto.Message.encode(message).finish() })
+      .catch((erro) => logger.warn(`Sessão ${this.sessionId}: não foi possível guardar a enquete ${id}: ${erro?.message || erro}`));
   }
 
   /** Monta o objeto retornado ao enviar e emite o evento "append" (emitOwnEvents). */
@@ -476,6 +609,82 @@ export class SessaoWhatsApp {
     if (resultado?.url) return resultado.url;
     if (resultado?.directPath) return `https://pps.whatsapp.net${resultado.directPath}`;
     return undefined;
+  }
+
+  // ------------------------------------------- Conversas: arquivar, fixar, silenciar
+
+  /** Envia a mudança ao WhatsApp e só então guarda/publica. */
+  async #mudarEstado(enviar, mutacao) {
+    await this.#garantirConectado();
+    await enviar(this.client.chat);
+    await aplicarMutacao(this, { operation: "set", ...mutacao });
+  }
+
+  async chatArchive(jid, archived) {
+    const chatJid = normalizarJid(jid);
+    await this.#mudarEstado((chat) => chat.setChatArchive(chatJid, archived), { schema: "Archive", chatJid, archived });
+  }
+
+  async chatPin(jid, pinned) {
+    const chatJid = normalizarJid(jid);
+    await this.#mudarEstado((chat) => chat.setChatPin(chatJid, pinned), { schema: "Pin", chatJid, pinned });
+  }
+
+  async chatMute(jid, muted, muteEndTimestamp) {
+    const chatJid = normalizarJid(jid);
+    await this.#mudarEstado((chat) => chat.setChatMute(chatJid, muted, muted ? muteEndTimestamp : undefined), { schema: "Mute", chatJid, muted, muteEndTimestamp });
+  }
+
+  // ------------------------------------------------------- Etiquetas (WhatsApp Business)
+
+  async labelList() {
+    return listarEtiquetas(this.sessionId);
+  }
+
+  async #gravarEtiqueta(etiqueta, deleted = false) {
+    const { id: labelId, name, color } = etiqueta;
+    const dados = { schema: "LabelEdit", labelId, name, color, deleted };
+    await this.#mudarEstado((chat) => chat.set({ ...dados, isActive: !deleted }), dados);
+  }
+
+  async labelCreate(name, color) {
+    // Id pelo relógio: a API pode não conhecer as etiquetas já criadas no celular (ids 1, 2, 3...)
+    const etiqueta = { id: String(Math.floor(Date.now() / 1000)), name, color };
+    await this.#gravarEtiqueta(etiqueta);
+    return etiqueta;
+  }
+
+  /** Retorna null se a etiqueta for desconhecida e o nome não for informado. */
+  async labelUpdate(id, { name, color }) {
+    const atual = await obterEtiqueta(this.sessionId, id);
+    if (!atual && !name) return null;
+    const etiqueta = { id, name: name || atual.name, color: color ?? atual?.color ?? 0 };
+    await this.#gravarEtiqueta(etiqueta);
+    return etiqueta;
+  }
+
+  async labelDelete(id) {
+    const atual = await obterEtiqueta(this.sessionId, id);
+    await this.#gravarEtiqueta({ id, name: atual?.name || "", color: atual?.color ?? 0 }, true);
+  }
+
+  async labelChat(labelId, jid, labeled) {
+    const chatJid = normalizarJid(jid);
+    const dados = { schema: "LabelJid", labelId, chatJid, labeled };
+    await this.#mudarEstado((chat) => chat.set(dados), dados);
+  }
+
+  // ------------------------------------------------------------------ Status
+
+  async statusDelete(messageId, contacts) {
+    await this.#garantirConectado();
+    const recipients = await this.#destinatariosStatus(contacts);
+    await this.#enviarComRetentativa(() => this.client.status.revokeStatus({ messageId, recipients }));
+  }
+
+  async statusMute(jid, muted) {
+    await this.#garantirConectado();
+    await this.client.status.setUserMuted(normalizarJid(jid), muted);
   }
 
   // ------------------------------------------------------------ Canais (newsletter)

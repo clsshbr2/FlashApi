@@ -58,6 +58,18 @@
     return { resultado, faltando };
   }
 
+  /**
+   * Aceita o que o Postman aceita: comentários (de linha e de bloco) e vírgula sobrando antes de } ou ].
+   * Textos entre aspas ficam intactos (ex.: "https://..." não é comentário).
+   */
+  function limparJson(texto) {
+    // 1º grupo = texto entre aspas (devolvido como está); o resto é removido
+    const manter = (_, str) => str || "";
+    return texto
+      .replace(/("(?:\\.|[^"\\\n])*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, manter)
+      .replace(/("(?:\\.|[^"\\\n])*")|,(?=\s*[}\]])/g, manter);
+  }
+
   // ------------------------------------------------------------------ Coleção
 
   function extrairCaminho(url) {
@@ -245,9 +257,9 @@
 
     let body;
     if (corpo.resultado.trim()) {
-      try { JSON.parse(corpo.resultado); } catch (e) { return { erro: `JSON inválido no corpo: ${e.message}` }; }
+      body = limparJson(corpo.resultado);
+      try { JSON.parse(body); } catch (e) { return { erro: `JSON inválido no corpo: ${e.message}` }; }
       headers["Content-Type"] = "application/json";
-      body = corpo.resultado;
     }
     return { metodo, url: BASE + rota.resultado, headers, body };
   }
@@ -336,7 +348,7 @@
   $("formatar").addEventListener("click", () => {
     if (!el.corpo.value.trim()) return;
     try {
-      el.corpo.value = JSON.stringify(JSON.parse(el.corpo.value), null, 2);
+      el.corpo.value = JSON.stringify(JSON.parse(limparJson(el.corpo.value)), null, 2);
       el.erroJson.textContent = "";
     } catch (e) {
       el.erroJson.textContent = `JSON inválido: ${e.message}`;

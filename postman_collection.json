@@ -698,7 +698,7 @@
                                 ],
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n    \"jid\": \"{{RemoteJid}}\",\n    \"header\": {\n        \"title\": \"Catálogo de Produtos\",\n        \"subtitle\": \"Sub titulo\"\n    },\n    \"body\": {\n        \"text\": \"Selecione uma categoria:\"\n    },\n    \"footer\": {\n        \"text\": \"Powered by QuickGestor\"\n    },\n    //  \"video\": {\n    //     \"url\": \"https://s3.quickgestor.com/dados1921/uploads/teste.mp4\",\n    // },  // pode ser base64 tmbm\n\n    // \"image\": {\n    //     \"url\": \"https://s3.quickgestor.com/dados1921/uploads/quickgestor_banner1.png\",\n    //     \"caption\": \"Teste caption\"\n    // },\n\n    \"document\": {\n        \"url\": \"https://s3.quickgestor.com/dados1921/uploads/PRO.pdf\",\n        \"fileName\": \"PRO.pdf\", //Nome do arquivo\n        \"mimetype\": \"application/pdf\" //Tipo de arquivo\n    },\n    \"buttons\": [\n        //Modo Lista\n        // {\n        //     \"name\": \"single_select\", // lista\n        //     \"buttonParamsJson\": {\n        //         \"title\": \"Abrir lista\",\n        //         \"sections\": [\n        //             {\n        //                 \"title\": \"Opções\",\n        //                 \"rows\": [\n        //                     {\n        //                         \"id\": \"id1\",\n        //                         \"title\": \"Opção 1\",\n        //                         \"description\": \"Desc 1\"\n        //                     }\n        //                 ]\n        //             }\n        //         ]\n        //     }\n        // }\n        // ,\n        // //Modelo reply\n        {\n          \"name\": \"quick_reply\",\n          \"buttonParamsJson\": {\"display_text\": \"Responder\", \"id\": \"responder_botao\"}\n        }\n        // //Modelo Url \n        // {\n        //   \"name\": \"cta_url\",\n        //   \"buttonParamsJson\": {\"display_text\": \"Abrir Site\", \"url\": \"https://seusite.com\"}\n        // },\n        // //Modelo ligar\n        // {\n        //   \"name\": \"cta_call\",\n        //   \"buttonParamsJson\": {\"display_text\": \"Ligar Agora\", \"phone_number\": \"+5511999999999\"}\n        // }\n        // ,\n        // //modelo copiar\n        // {\n        //   \"name\": \"cta_copy\",\n        //   \"buttonParamsJson\": {\"display_text\": \"Copiar código Pix\", \"copy_code\": \"Olá mundo\"}\n        // }\n    ],\n    \"delay\": 1200,\n    \"useQueue\": false\n}",
+                                    "raw": "{\n  // Opcionais:\n  // \"wrapper\": \"viewOnce\", // padrão | \"ephemeral\" | \"contexto\" | \"viewOnceV2\" | \"documentWithCaption\" | false\n  // \"copyInBody\": true,    // repete o código do botão de copiar no texto\n    \"jid\": \"{{RemoteJid}}\",\n    \"header\": {\n        \"title\": \"Catálogo de Produtos\",\n        \"subtitle\": \"Sub titulo\"\n    },\n    \"body\": {\n        \"text\": \"Selecione uma categoria:\"\n    },\n    \"footer\": {\n        \"text\": \"Powered by QuickGestor\"\n    },\n    //  \"video\": {\n    //     \"url\": \"https://s3.quickgestor.com/dados1921/uploads/teste.mp4\",\n    // },  // pode ser base64 tmbm\n\n    // \"image\": {\n    //     \"url\": \"https://s3.quickgestor.com/dados1921/uploads/quickgestor_banner1.png\",\n    //     \"caption\": \"Teste caption\"\n    // },\n\n    \"document\": {\n        \"url\": \"https://s3.quickgestor.com/dados1921/uploads/PRO.pdf\",\n        \"fileName\": \"PRO.pdf\", //Nome do arquivo\n        \"mimetype\": \"application/pdf\" //Tipo de arquivo\n    },\n    \"buttons\": [\n        //Modo Lista\n        // {\n        //     \"name\": \"single_select\", // lista\n        //     \"buttonParamsJson\": {\n        //         \"title\": \"Abrir lista\",\n        //         \"sections\": [\n        //             {\n        //                 \"title\": \"Opções\",\n        //                 \"rows\": [\n        //                     {\n        //                         \"id\": \"id1\",\n        //                         \"title\": \"Opção 1\",\n        //                         \"description\": \"Desc 1\"\n        //                     }\n        //                 ]\n        //             }\n        //         ]\n        //     }\n        // }\n        // ,\n        // //Modelo reply\n        {\n          \"name\": \"quick_reply\",\n          \"buttonParamsJson\": {\"display_text\": \"Responder\", \"id\": \"responder_botao\"}\n        }\n        // //Modelo Url \n        // {\n        //   \"name\": \"cta_url\",\n        //   \"buttonParamsJson\": {\"display_text\": \"Abrir Site\", \"url\": \"https://seusite.com\"}\n        // },\n        // //Modelo ligar\n        // {\n        //   \"name\": \"cta_call\",\n        //   \"buttonParamsJson\": {\"display_text\": \"Ligar Agora\", \"phone_number\": \"+5511999999999\"}\n        // }\n        // ,\n        // //modelo copiar\n        // {\n        //   \"name\": \"cta_copy\",\n        //   \"buttonParamsJson\": {\"display_text\": \"Copiar código Pix\", \"copy_code\": \"Olá mundo\"}\n        // }\n    ],\n    \"delay\": 1200,\n    \"useQueue\": false\n}",
                                     "options": {
                                         "raw": {
                                             "headerFamily": "json",
@@ -751,7 +751,7 @@
                                 ],
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  \"jid\": \"{{RemoteJid}}\",\n  \"text\": \"Confira nossos produtos 👇\",\n  \"footer\": {\n    \"text\": \"teste\"\n  },\n  \"delay\": 1200,\n  \"useQueue\": false,\n  \"carousel\": [\n    {\n      \"title\": \"Produto 1\",\n      \"description\": \"Descrição do produto 1\",\n      \"image\": {\n        \"url\": \"https://s3.quickgestor.com/dados1921/uploads/quickgestor_banner1.png\"\n      },\n      \"footer\": \"Promoção 🔥\",\n      \"actions\": [\n        {\n          \"type\": \"reply\",\n          \"text\": \"Comprar\",\n          \"id\": \"comprar_1\"\n        },\n        {\n          \"type\": \"reply\",\n          \"text\": \"Detalhes\",\n          \"id\": \"detalhes_1\"\n        }\n      ]\n    },\n    {\n      \"title\": \"Produto 2\",\n      \"description\": \"Descrição do produto 2\",\n      \"video\": {\n        \"url\": \"https://s3.quickgestor.com/dados1921/uploads/teste.mp4\"\n      },\n      \"footer\": \"Novo 🚀\",\n      \"actions\": [\n        {\n          \"type\": \"list\",\n          \"title\": \"Abrir lista\",\n          \"sections\": [\n            {\n              \"title\": \"Opções\",\n              \"rows\": [\n                {\n                  \"id\": \"id1\",\n                  \"title\": \"Opção 1\",\n                  \"description\": \"Descrição\"\n                }\n              ]\n            }\n          ]\n        },\n        {\n          \"type\": \"reply\",\n          \"text\": \"Comprar\",\n          \"id\": \"comprar_2\"\n        }\n      ]\n    },\n    {\n        \"title\": \"Produto 3\",\n        \"description\": \"Descrição do produto 3\",\n        \"image\": {\n            \"url\": \"https://s3.quickgestor.com/dados1921/uploads/quickgestor_banner1.png\"\n        },\n        \"footer\": \"Contato\",\n        \"actions\": [\n          {\n            \"type\": \"reply\",\n            \"text\": \"Responder\",\n            \"id\": \"reply_1\"\n          },\n          {\n            \"type\": \"url\",\n            \"text\": \"Abrir Site\",\n            \"url\": \"https://seusite.com\"\n          },\n          {\n            \"type\": \"call\",\n            \"text\": \"Ligar Agora\",\n            \"phone\": \"+5511999999999\"\n          },\n          {\n            \"type\": \"copy\",\n            \"text\": \"Copiar PIX\",\n            \"code\": \"00020126...\"\n          }\n        ]\n    }\n  ]\n}",
+                                    "raw": "{\n  // Opcionais:\n  // \"wrapper\": \"viewOnce\", // padrão | \"ephemeral\" | \"contexto\" | \"viewOnceV2\" | \"documentWithCaption\" | false\n  // \"copyInBody\": true,    // repete o código do botão de copiar no texto\n  \"jid\": \"{{RemoteJid}}\",\n  \"text\": \"Confira nossos produtos 👇\",\n  \"footer\": {\n    \"text\": \"teste\"\n  },\n  \"delay\": 1200,\n  \"useQueue\": false,\n  \"carousel\": [\n    {\n      \"title\": \"Produto 1\",\n      \"description\": \"Descrição do produto 1\",\n      \"image\": {\n        \"url\": \"https://s3.quickgestor.com/dados1921/uploads/quickgestor_banner1.png\"\n      },\n      \"footer\": \"Promoção 🔥\",\n      \"actions\": [\n        {\n          \"type\": \"reply\",\n          \"text\": \"Comprar\",\n          \"id\": \"comprar_1\"\n        },\n        {\n          \"type\": \"reply\",\n          \"text\": \"Detalhes\",\n          \"id\": \"detalhes_1\"\n        }\n      ]\n    },\n    {\n      \"title\": \"Produto 2\",\n      \"description\": \"Descrição do produto 2\",\n      \"video\": {\n        \"url\": \"https://s3.quickgestor.com/dados1921/uploads/teste.mp4\"\n      },\n      \"footer\": \"Novo 🚀\",\n      \"actions\": [\n        {\n          \"type\": \"list\",\n          \"title\": \"Abrir lista\",\n          \"sections\": [\n            {\n              \"title\": \"Opções\",\n              \"rows\": [\n                {\n                  \"id\": \"id1\",\n                  \"title\": \"Opção 1\",\n                  \"description\": \"Descrição\"\n                }\n              ]\n            }\n          ]\n        },\n        {\n          \"type\": \"reply\",\n          \"text\": \"Comprar\",\n          \"id\": \"comprar_2\"\n        }\n      ]\n    },\n    {\n        \"title\": \"Produto 3\",\n        \"description\": \"Descrição do produto 3\",\n        \"image\": {\n            \"url\": \"https://s3.quickgestor.com/dados1921/uploads/quickgestor_banner1.png\"\n        },\n        \"footer\": \"Contato\",\n        \"actions\": [\n          {\n            \"type\": \"reply\",\n            \"text\": \"Responder\",\n            \"id\": \"reply_1\"\n          },\n          {\n            \"type\": \"url\",\n            \"text\": \"Abrir Site\",\n            \"url\": \"https://seusite.com\"\n          },\n          {\n            \"type\": \"call\",\n            \"text\": \"Ligar Agora\",\n            \"phone\": \"+5511999999999\"\n          },\n          {\n            \"type\": \"copy\",\n            \"text\": \"Copiar PIX\",\n            \"code\": \"00020126...\"\n          }\n        ]\n    }\n  ]\n}",
                                     "options": {
                                         "raw": {
                                             "headerFamily": "json",
@@ -1051,6 +1051,54 @@
                     "response": []
                 },
                 {
+                    "name": "Obter mensagens de uma conversa",
+                    "request": {
+                        "auth": {
+                            "type": "apikey",
+                            "apikey": [
+                                {
+                                    "key": "value",
+                                    "value": "{{apikey}}",
+                                    "type": "string"
+                                },
+                                {
+                                    "key": "key",
+                                    "value": "apikey",
+                                    "type": "string"
+                                },
+                                {
+                                    "key": "in",
+                                    "value": "header",
+                                    "type": "string"
+                                }
+                            ]
+                        },
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/chat/messages?jid={{RemoteJid}}&limit=50",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "chat",
+                                "messages"
+                            ],
+                            "query": [
+                                {
+                                    "key": "jid",
+                                    "value": "{{RemoteJid}}"
+                                },
+                                {
+                                    "key": "limit",
+                                    "value": "50"
+                                }
+                            ]
+                        }
+                    },
+                    "response": []
+                },
+                {
                     "name": "Baixar mídia de uma mensagem (arquivo)",
                     "request": {
                         "auth": {
@@ -1213,6 +1261,87 @@
                             ]
                         }
                     }
+                },
+                {
+                    "name": "Arquivar conversa",
+                    "request": {
+                        "method": "POST",
+                        "header": [],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"jid\": \"{{RemoteJid}}\",\n  \"archive\": true\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/chat/archive",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "chat",
+                                "archive"
+                            ]
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Fixar conversa",
+                    "request": {
+                        "method": "POST",
+                        "header": [],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"jid\": \"{{RemoteJid}}\",\n  \"pin\": true\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/chat/pin",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "chat",
+                                "pin"
+                            ]
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Silenciar conversa",
+                    "request": {
+                        "method": "POST",
+                        "header": [],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"jid\": \"{{RemoteJid}}\",\n  \"mute\": true,\n  \"hours\": 8\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/chat/mute",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "chat",
+                                "mute"
+                            ]
+                        }
+                    },
+                    "response": []
                 }
             ]
         },
@@ -4171,6 +4300,358 @@
                             ]
                         }
                     }
+                }
+            ]
+        },
+        {
+            "name": "status",
+            "item": [
+                {
+                    "name": "Status de texto",
+                    "request": {
+                        "method": "POST",
+                        "header": [],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"text\": \"Promoção de hoje!\",\n  \"contacts\": [\n    \"{{RemoteJid}}\"\n  ],\n  \"backgroundColor\": \"#075E54\",\n  \"font\": 1\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/status/send-text",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "status",
+                                "send-text"
+                            ]
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Status marcando pessoa ou grupo",
+                    "request": {
+                        "method": "POST",
+                        "header": [],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"text\": \"Olha a promoção!\",\n  \"contacts\": [\n    \"{{RemoteJid}}\"\n  ],\n  \"mentions\": [\n    \"{{RemoteJid}}\"\n  ]\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/status/send-text",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "status",
+                                "send-text"
+                            ]
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Status de imagem",
+                    "request": {
+                        "method": "POST",
+                        "header": [],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"image\": \"https://raw.githubusercontent.com/clsshbr2/FlashApi/v1.0.5/public/images/banner.jpg\",\n  \"caption\": \"Legenda\",\n  \"contacts\": [\n    \"{{RemoteJid}}\"\n  ]\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/status/send-image",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "status",
+                                "send-image"
+                            ]
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Status de vídeo",
+                    "request": {
+                        "method": "POST",
+                        "header": [],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"video\": \"https://s3.quickgestor.com/dados1921/uploads/teste.mp4\",\n  \"caption\": \"Legenda\",\n  \"contacts\": [\n    \"{{RemoteJid}}\"\n  ]\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/status/send-video",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "status",
+                                "send-video"
+                            ]
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Status de áudio",
+                    "request": {
+                        "method": "POST",
+                        "header": [],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"audio\": \"https://s3.quickgestor.com/dados1922/uploads/problemasconexao.mp3\",\n  \"contacts\": [\n    \"{{RemoteJid}}\"\n  ]\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/status/send-audio",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "status",
+                                "send-audio"
+                            ]
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Apagar status",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"messageId\": \"ID_DO_STATUS\",\n  \"contacts\": [\n    \"{{RemoteJid}}\"\n  ]\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/status/delete",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "status",
+                                "delete"
+                            ]
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Silenciar status de um contato",
+                    "request": {
+                        "method": "POST",
+                        "header": [],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"jid\": \"{{RemoteJid}}\",\n  \"mute\": true\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/status/mute",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "status",
+                                "mute"
+                            ]
+                        }
+                    },
+                    "response": []
+                }
+            ]
+        },
+        {
+            "name": "label",
+            "item": [
+                {
+                    "name": "Listar etiquetas",
+                    "request": {
+                        "method": "GET",
+                        "header": [],
+                        "url": {
+                            "raw": "{{baseUrl}}/label/list",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "label",
+                                "list"
+                            ]
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Criar etiqueta",
+                    "request": {
+                        "method": "POST",
+                        "header": [],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"name\": \"Pendente\",\n  \"color\": 2\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/label/create",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "label",
+                                "create"
+                            ]
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Alterar etiqueta",
+                    "request": {
+                        "method": "PUT",
+                        "header": [],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"id\": \"ID_DA_ETIQUETA\",\n  \"name\": \"Pago\",\n  \"color\": 5\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/label/update",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "label",
+                                "update"
+                            ]
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Apagar etiqueta",
+                    "request": {
+                        "method": "DELETE",
+                        "header": [],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"id\": \"ID_DA_ETIQUETA\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/label/delete",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "label",
+                                "delete"
+                            ]
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Colocar etiqueta na conversa",
+                    "request": {
+                        "method": "POST",
+                        "header": [],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"id\": \"ID_DA_ETIQUETA\",\n  \"jid\": \"{{RemoteJid}}\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/label/add-chat",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "label",
+                                "add-chat"
+                            ]
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Tirar etiqueta da conversa",
+                    "request": {
+                        "method": "POST",
+                        "header": [],
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n  \"id\": \"ID_DA_ETIQUETA\",\n  \"jid\": \"{{RemoteJid}}\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        },
+                        "url": {
+                            "raw": "{{baseUrl}}/label/remove-chat",
+                            "host": [
+                                "{{baseUrl}}"
+                            ],
+                            "path": [
+                                "label",
+                                "remove-chat"
+                            ]
+                        }
+                    },
+                    "response": []
                 }
             ]
         },

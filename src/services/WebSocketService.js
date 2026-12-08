@@ -110,6 +110,14 @@ class WebSocketService {
     clients.set(clienteid, dados);
   }
 
+  /** Registra um painel já autenticado (/ws/monitor): recebe todos os eventos da sessão, ou de todas com "*". */
+  static adicionarMonitor(ws, apikey) {
+    const clientId = `monitor_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`;
+    clients.set(clientId, { ws, authenticated: true, tipo: 'monitor', apikey });
+    ws.on('close', () => clients.delete(clientId));
+    ws.on('error', () => clients.delete(clientId));
+  }
+
   static async emitEvents(sessionId, event, data) {
     const message = JSON.stringify({
       type: 'event',
@@ -137,7 +145,12 @@ class WebSocketService {
       if (client.authenticated && client.ws.readyState == WebSocket.OPEN) {
 
         // Verifica se o cliente está inscrito nesta sessão e evento     
-        if (client.tipo == 'admin') {
+        if (client.tipo == 'monitor') {
+          // Não acumula se o navegador estiver lento (aba em segundo plano, rede ruim)
+          if ((client.apikey === '*' || client.apikey === sessionId) && client.ws.bufferedAmount < 5 * 1024 * 1024) {
+            client.ws.send(message);
+          }
+        } else if (client.tipo == 'admin') {
           try {
 
             const foundEvent = client.events.find(e => e === event);

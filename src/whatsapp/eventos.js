@@ -172,7 +172,7 @@ export function ligarEventosZapo(socket) {
   // para publicar pollUpdateMessage.vote com os nomes das opções escolhidas.
   const votosProntos = new Map(); // idDaMensagem -> opções (voto chegou antes da mensagem)
   const mensagensAguardandoVoto = new Map(); // idDaMensagem -> { mensagem, timer }
-  const ESPERA_VOTO_MS = 3000;
+  const ESPERA_VOTO_MS = 10000; // decifrar consulta o banco; com banco remoto 3s não bastavam
 
   /** Publica a mensagem recebida e os eventos derivados (reação, apagar, editar). */
   const publicarMensagem = (mensagem) => {
@@ -220,7 +220,7 @@ export function ligarEventosZapo(socket) {
       // Voto de enquete: se a zapo já decifrou, publica; senão espera um pouco.
       const id = mensagem.key.id;
       if (votosProntos.has(id)) {
-        voto.vote = votosProntos.get(id);
+        Object.assign(voto, votosProntos.get(id));
         votosProntos.delete(id);
         return publicarMensagem(mensagem);
       }
@@ -239,7 +239,12 @@ export function ligarEventosZapo(socket) {
   client.on("message_addon", (evento) => {
     try {
       if (evento.kind !== "poll_vote") return;
-      const opcoes = [...(evento.decrypted?.selectedOptionNames || [])];
+      // vote = nomes das opções; voteHashes = SHA-256 (hex) de cada nome escolhido, útil quando a API
+      // não tem o texto da enquete (criada antes desta versão) e o sistema quer comparar por conta própria.
+      const resultado = {
+        vote: [...(evento.decrypted?.selectedOptionNames || [])],
+        voteHashes: (evento.decrypted?.pollVote?.selectedOptions || []).map((h) => Buffer.from(h).toString("hex")),
+      };
       const id = evento.key?.id;
       if (!id) return;
 
@@ -247,12 +252,12 @@ export function ligarEventosZapo(socket) {
       if (aguardando) {
         clearTimeout(aguardando.timer);
         mensagensAguardandoVoto.delete(id);
-        aguardando.mensagem.message.pollUpdateMessage.vote = opcoes;
+        Object.assign(aguardando.mensagem.message.pollUpdateMessage, resultado);
         return publicarMensagem(aguardando.mensagem);
       }
       // O voto chegou antes da mensagem: guarda por alguns segundos.
-      votosProntos.set(id, opcoes);
-      setTimeout(() => votosProntos.delete(id), 10000).unref?.();
+      votosProntos.set(id, resultado);
+      setTimeout(() => votosProntos.delete(id), 30000).unref?.();
     } catch (erro) {
       logger.error(`Erro ao tratar voto de enquete (sessão ${sessionId}): ${erro?.message || erro}`);
     }

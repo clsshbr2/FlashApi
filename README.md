@@ -50,6 +50,8 @@ Gerencie centenas de instâncias do WhatsApp de forma independente, com autentic
   - [Perfil](#perfil)
   - [Privacidade](#privacidade)
   - [Canais e Status](#canais-e-status)
+  - [Conversas: arquivar, fixar e silenciar](#conversas-arquivar-fixar-e-silenciar)
+  - [Etiquetas](#etiquetas-whatsapp-business)
   - [Chamadas de Voz](#chamadas-de-voz)
   - [Configurações](#configurações)
   - [Sistema](#sistema)
@@ -464,19 +466,49 @@ Rotas em `src/routes/channel.js` — header `apikey` da sessão. O `jid` de um c
 
 **Receber:** mensagens de canais chegam em `messages_upsert`, com `key.remoteJid` terminando em `@newsletter` e `key.serverId`. Reações e visualizações chegam em `newsletter_reaction` e `newsletter_view`; edições, exclusões e votos em `newsletter_message_update`; mudanças no canal em `newsletter_participants_update` e `newsletter_settings_update`.
 
-**Status (stories):** envie pelas rotas de mensagem com `"jid": "status@broadcast"` e a lista de destinatários em `statusJidList`:
+#### Status (stories)
+
+Rotas em `src/routes/status.js`. Em todas, `contacts` é a lista de números que vão ver o status.
+
+| Método   | Endpoint                 | Corpo |
+| -------- | ------------------------ | ----- |
+| `POST`   | `/api/status/send-text`  | `{ text, contacts, backgroundColor?: "#RRGGBB", font? }` |
+| `POST`   | `/api/status/send-image` | `{ image, caption?, contacts }` (link ou base64) |
+| `POST`   | `/api/status/send-video` | `{ video, caption?, contacts }` |
+| `POST`   | `/api/status/send-audio` | `{ audio, contacts }` |
+| `DELETE` | `/api/status/delete`     | `{ messageId, contacts }` (o `messageId` vem da resposta do envio) |
+| `POST`   | `/api/status/mute`       | `{ jid, mute }` — esconde os status de um contato |
+
+**Marcar pessoas ou grupos:** nas rotas de envio, use `mentions` (até 5 números ou `@g.us`). Quem é marcado recebe o aviso e já pode ver o status, então `contacts` fica opcional. Se algum aviso falhar, a resposta traz `mentionErrors`.
 
 ```json
-{
-  "jid": "status@broadcast",
-  "text": "Promoção de hoje!",
-  "statusJidList": ["5521999999999@s.whatsapp.net"],
-  "backgroundArgb": "#25D366",
-  "font": 2
-}
+{ "text": "Olha a promoção!", "contacts": ["5521999999999"], "mentions": ["5521988888888", "120363000000000000@g.us"] }
 ```
 
 Para **receber** os status dos contatos, use `IGNORE_BROADCAST=false` no `.env`.
+
+### Conversas: arquivar, fixar e silenciar
+
+| Método | Endpoint            | Corpo |
+| ------ | ------------------- | ----- |
+| `POST` | `/api/chat/archive` | `{ jid, archive: true|false }` |
+| `POST` | `/api/chat/pin`     | `{ jid, pin: true|false }` |
+| `POST` | `/api/chat/mute`    | `{ jid, mute: true|false, hours? }` — sem `hours`, silencia para sempre |
+
+Use o `jid` como aparece em `/api/chat/chats`. Mudanças feitas pela API ou no celular chegam em `chats_update`.
+
+### Etiquetas (WhatsApp Business)
+
+| Método   | Endpoint                 | Corpo |
+| -------- | ------------------------ | ----- |
+| `GET`    | `/api/label/list`        | Etiquetas e as conversas de cada uma |
+| `POST`   | `/api/label/create`      | `{ name, color? }` (cor de 0 a 19) |
+| `PUT`    | `/api/label/update`      | `{ id, name?, color? }` |
+| `DELETE` | `/api/label/delete`      | `{ id }` |
+| `POST`   | `/api/label/add-chat`    | `{ id, jid }` |
+| `POST`   | `/api/label/remove-chat` | `{ id, jid }` |
+
+Eventos: `labels_edit` e `labels_association`. A API conhece as etiquetas criadas por ela, as alteradas no celular depois de conectada e as que já existiam **no momento do pareamento**. Numa sessão que já estava pareada, as antigas só aparecem ao serem editadas ou depois de reconectar com um QR Code novo.
 
 ### Chamadas de Voz
 
@@ -998,6 +1030,10 @@ Formato do payload recebido:
 ```
 
 Principais eventos disponíveis (configuráveis via `GLOBAL_WEBHOOK_EVENTS` ou por sessão em `events`):
+
+**Ver os eventos ao vivo:** o painel tem a página `/manager/websocket` ("Eventos ao vivo"), que mostra em tempo real o mesmo que vai para o webhook e o WebSocket, com filtro por evento, busca e cópia do JSON. Ela usa o login do painel; o cliente vê só a própria sessão.
+
+**Votos de enquete:** chegam em `messages_upsert`, em `message.pollUpdateMessage`. `vote` traz os nomes das opções escolhidas e `voteHashes` o SHA-256 (hex) de cada nome. Se `vote` vier vazio e `voteHashes` não, a API não tem o texto da enquete (ex.: enviada antes da versão atual).
 
 **De qual aparelho veio a mensagem:** cada mensagem em `messages_upsert` traz `devicePlatform` (`ios`, `android`, `web`, `desktop` ou `unknown`) e `deviceId` (0 é o celular principal; outros números são aparelhos vinculados, como o Web). A plataforma é **deduzida do formato do ID da mensagem**, então é uma estimativa; o WhatsApp não informa isso de forma oficial.
 

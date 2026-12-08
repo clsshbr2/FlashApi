@@ -14,6 +14,7 @@
  * separada pelo `sessionId` (que continua sendo a `apikey` da sessão).
  */
 import { createStore, proto } from "zapo-js";
+import { limparEtiquetas } from "./estadoConversas.js";
 import { createPostgresStore } from "@zapo-js/store-postgres";
 import config from "../config/env.js";
 import logger from "../utils/logger.js";
@@ -98,6 +99,7 @@ export async function limparDadosSessaoZapo(sessionId) {
     // Libera o pacote de store que a zapo mantém em cache para a sessão. Sem isso, ao reconectar com o
     // mesmo sessionId ela reaproveita as credenciais antigas (já apagadas do banco) e a sessão não conecta.
     if (storeUnico) await storeUnico.session(sessionId).destroy();
+    await limparEtiquetas(sessionId);
     // Descobre dinamicamente as tabelas da zapo que possuem a coluna session_id.
     const { rows } = await execute(
       `SELECT DISTINCT table_name
