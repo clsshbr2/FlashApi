@@ -96,7 +96,7 @@ O projeto foi pensado para cenários de **multi-tenant/multi-atendimento**, ofer
 | 💬 **Conversas** | Arquivar, fixar e silenciar. |
 | 📡 **Eventos ao vivo** | Página `/manager/websocket` com tudo que vai para o webhook e o WebSocket. |
 | 📱 **Origem** | `devicePlatform` (estimado) e `deviceId` nas mensagens recebidas. |
-| 🔘 **Botões** | Opções de `wrapper` (padrão `viewOnce`, que chega no iPhone), `copyInBody` e botão de copiar mais tolerante. |
+| 🔘 **Botões** | Opções de `wrapper` para clientes que não mostram os botões, `copyInBody` e botão de copiar mais tolerante. |
 | 📊 **Enquetes** | Votos com o nome das opções escolhidas. |
 | 🛠️ **Estabilidade** | Versão do WhatsApp Web atualizada sozinha, correção do QR Code nulo, nova tentativa quando faltam as chaves do contato e testador de endpoints corrigido. |
 
@@ -750,7 +750,7 @@ Além do corpo da mensagem, as duas rotas aceitam estes campos opcionais:
 
 | Campo | Valores | O que faz |
 | ----- | ------- | --------- |
-| `wrapper` | `"viewOnce"` (ou `true`) · `"ephemeral"` · `"contexto"` · `"viewOnceV2"` · `"documentWithCaption"` · `false` · *(omitido = `"viewOnce"`)* | Envelope da mensagem, para clientes que não mostram os botões sem ele (principalmente o iPhone). Veja a tabela abaixo. |
+| `wrapper` | `"viewOnce"` (ou `true`) · `"ephemeral"` · `"contexto"` · `"viewOnceV2"` · `"documentWithCaption"` · `false` · *(omitido = sem envelope)* | Envelope da mensagem, para clientes que não mostram os botões sem ele (principalmente o iPhone). Veja a tabela abaixo. |
 | `copyInBody` | `true` | Repete o código de cada botão de copiar (`cta_copy`) no fim do texto. Quem não vê o botão (ex.: WhatsApp Web) ainda consegue copiar segurando a mensagem. |
 | `messageVersion` | número (padrão `1`) · `null` | Versão do fluxo nativo (só `send-interactiveMessage`). `null` envia sem o campo, para testes. |
 | `messageParamsJson` | objeto ou texto JSON | Parâmetros extras do fluxo, repassados como vierem (só `send-interactiveMessage`). |
@@ -761,14 +761,13 @@ Além do corpo da mensagem, as duas rotas aceitam estes campos opcionais:
 
 | `wrapper` | O que envia | Observações |
 | ---------- | ---------- | ----------- |
-| *(omitido)* | Igual a `"viewOnce"` (padrão) | |
-| `false` ou `"nenhum"` | A mensagem direta, sem envelope | No iPhone os botões às vezes não aparecem |
-| `"viewOnce"` ou `true` | `viewOnceMessage` + contexto de dispositivos | **Padrão.** Chega no iPhone e no Android. No **aparelho que enviou** surge o aviso "mensagem de visualização única de outro dispositivo"; o destinatário não vê o aviso |
+| *(omitido)*, `false` ou `"nenhum"` | A mensagem direta, sem envelope | **Padrão**, como na documentação da zapo. No iPhone os botões às vezes não aparecem |
+| `"viewOnce"` ou `true` | `viewOnceMessage` + contexto de dispositivos | Chega no iPhone e no Android. No **aparelho que enviou** surge o aviso "mensagem de visualização única de outro dispositivo"; o destinatário não vê o aviso |
 | `"ephemeral"` | `ephemeralMessage` + contexto de dispositivos | Não marca como visualização única |
 | `"contexto"` | Só o contexto de dispositivos, sem envelope | O mais leve. Nos testes apareceu no Android e no Web, mas não chegou no iPhone |
 | `"viewOnceV2"`, `"documentWithCaption"` | Outros envelopes do proto do WhatsApp | Para testar no iPhone; sem garantia |
 
-> Não há como garantir qual funciona em cada versão do WhatsApp (Android, iPhone e Web). Teste enviando a mesma mensagem com cada `wrapper` para um número aberto nos três. Com o padrão `viewOnce`, o WhatsApp Web **não mostra os botões** (aparece o aviso de visualização única); por isso vale usar `copyInBody: true` nos botões de copiar.
+> Não há como garantir qual funciona em cada versão do WhatsApp (Android, iPhone e Web). Teste enviando a mesma mensagem com cada `wrapper` para um número aberto nos três. Com `viewOnce`, o WhatsApp Web **não mostra os botões** (aparece o aviso de visualização única); por isso vale usar `copyInBody: true` nos botões de copiar.
 
 **Botão de copiar (`cta_copy`):** `copy_code` e `id` são sempre convertidos para texto (o iPhone ignora o toque quando o código chega como número) e `copy_code` é obrigatório. No carrossel a ação é `{ "type": "copy", "text": "Copiar", "code": "..." }`.
 
@@ -782,6 +781,25 @@ Além do corpo da mensagem, as duas rotas aceitam estes campos opcionais:
   ]
 }
 ```
+
+#### PIX, cobrança e outros envios
+
+Montados em proto puro, como no guia [Raw proto sends](https://zapo.to/en/guides/raw-sends) da zapo. Todos recebem `jid` e aceitam `delay`.
+
+| Método | Rota | Campos |
+| ------ | ---- | ------ |
+| `POST` | `/api/chat/send-pix` | `key`, `keyType` (`EVP`, `EMAIL`, `PHONE`, `CPF`, `CNPJ`), `merchantName`; opcionais `amount` (reais), `itemName`, `items`, `referenceId` |
+| `POST` | `/api/chat/send-payment-request` | Os da chave PIX, mais `items` (`name`, `amount`, `quantity`); opcionais `text`, `footer`, `discount`, `note` |
+| `POST` | `/api/chat/send-live-location` | `latitude`, `longitude`; opcionais `caption`, `accuracy`, `speed` |
+| `POST` | `/api/chat/send-group-invite` | `groupJid`; opcionais `caption`, `inviteCode`, `groupName`, `expirationDays` |
+| `POST` | `/api/chat/send-product` | `businessOwnerJid`, `product` (`productId`, `title`, `image.url`, `price`...); opcionais `body`, `footer` |
+| `POST` | `/api/chat/send-order` | `orderId`, `title`, `sellerJid`, `total`; opcionais `itemCount`, `status`, `message` |
+| `POST` | `/api/chat/send-newsletter-invite` | `newsletterJid`, `newsletterName`; opcionais `caption`, `expirationDays` |
+| `POST` | `/api/chat/request-phone-number` | só `jid` |
+| `POST` | `/api/chat/disappearing` | `expiration` em segundos: `0`, `86400`, `604800` ou `7776000` (conversa individual) |
+| `POST` | `/api/chat/send-proto` | `message`: um `proto.IMessage` em JSON, para o que não tiver rota própria |
+
+Os cartões de pagamento dependem do WhatsApp de quem recebe e podem aparecer de forma diferente no celular e no Web.
 
 ### Contatos
 

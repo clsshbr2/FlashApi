@@ -14,10 +14,13 @@ const { ListMessage, ButtonsMessage } = proto.Message;
 // ---------------------------------------------------------------- Auxiliares
 
 /** Normaliza o destino: se vier só o número, completa com @s.whatsapp.net. */
-const normalizarDestino = (jid) => (jid.includes("@") ? jid : `${jid}@s.whatsapp.net`);
+const normalizarDestino = (jid) => {
+    if (!jid) throw erroAmigavel('Informe o "jid" de destino.');
+    return String(jid).includes("@") ? String(jid) : `${jid}@s.whatsapp.net`;
+};
 
 /** Atraso em ms informado na requisição (padrão 1200). */
-const atrasoDaRequisicao = (data) => (Number.isFinite(Number(data.delay)) ? Number(data.delay) : 1200);
+export const atrasoDaRequisicao = (data) => (Number.isFinite(Number(data.delay)) ? Number(data.delay) : 1200);
 
 /** Busca a sessão conectada; lança erro com mensagem amigável se não existir. */
 async function obterSessaoConectada(sessionId) {
@@ -28,7 +31,7 @@ async function obterSessaoConectada(sessionId) {
 }
 
 /** Erro de validação que volta para quem chamou a API (sem log de erro). */
-const erroAmigavel = (mensagem) => Object.assign(new Error(mensagem), { amigavel: true });
+export const erroAmigavel = (mensagem) => Object.assign(new Error(mensagem), { amigavel: true });
 
 /**
  * Parâmetros do botão de copiar (cta_copy) no formato que o iOS aceita: "copy_code" e "id" sempre
@@ -75,18 +78,18 @@ function textoComCodigos(texto, codigos, ativo) {
 }
 
 /**
- * Envelope opcional ("wrapper" no corpo), para clientes que não mostram os botões sem ele (ex.: iPhone):
+ * Por padrão a mensagem vai direta, como nos exemplos da documentação da zapo. O envelope é opcional
+ * ("wrapper" no corpo), para clientes que não mostram os botões sem ele (ex.: iPhone):
  *  - true | "viewOnce": viewOnceMessage + messageContextInfo. Funciona no iPhone, mas o seu aparelho mostra
  *    "Você enviou uma mensagem de visualização única de outro dispositivo".
  *  - "contexto": só messageContextInfo (deviceListMetadata) no nível superior, sem envelope.
  *  - "viewOnceV2" | "documentWithCaption": outros envelopes do proto, para testar no iPhone.
  *  - "ephemeral": ephemeralMessage + messageContextInfo (não marca como visualização única).
- * Sem o campo, usa "viewOnce" (padrão: é o único que chega no iPhone, Android e mostra no Web com copyInBody). Para enviar direto, sem envelope, use false ou "nenhum".
  */
 const CONTEXTO_DISPOSITIVOS = { deviceListMetadata: {}, deviceListMetadataVersion: 2 };
 const comEnvelope = (mensagem, data) => {
     const w = data?.wrapper;
-    const tipo = w === true ? "viewOnce" : w === undefined || w === null || w === "" ? "viewOnce" : w;
+    const tipo = w === true ? "viewOnce" : w;
     switch (tipo) {
         case "viewOnce":
             return { viewOnceMessage: { message: { messageContextInfo: CONTEXTO_DISPOSITIVOS, ...mensagem } } };
@@ -107,7 +110,7 @@ const comEnvelope = (mensagem, data) => {
  * Envia o proto simulando "digitando" antes e "pausado" depois.
  * Retorna o id da mensagem enviada.
  */
-async function enviarComPresenca(sock, jid, mensagemProto, atraso, botBiz = false) {
+export async function enviarComPresenca(sock, jid, mensagemProto, atraso, botBiz = false) {
     await WhatsAppService.delay(atraso);
     await sock.sendPresenceUpdate("composing", jid);
     await WhatsAppService.delay(1200);
@@ -119,7 +122,7 @@ async function enviarComPresenca(sock, jid, mensagemProto, atraso, botBiz = fals
 }
 
 /** Executa um envio padronizando o retorno { success, message, error }. */
-async function executar(nome, sessionId, data, montarEEnviar) {
+export async function executar(nome, sessionId, data, montarEEnviar) {
     try {
         const sock = await obterSessaoConectada(sessionId);
         const jid = normalizarDestino(data.jid);
@@ -137,7 +140,7 @@ async function executar(nome, sessionId, data, montarEEnviar) {
  * pronto para o proto. `fonte` é o objeto da requisição:
  * { url: <http | data URI | buffer>, caption }.
  */
-async function enviarMidia(sock, tipo, fonte, extras = {}) {
+export async function enviarMidia(sock, tipo, fonte, extras = {}) {
     const resultado = await sock.prepararMidia({ [tipo]: fonte.url, caption: fonte.caption || "", ...extras });
     return resultado[`${tipo}Message`];
 }

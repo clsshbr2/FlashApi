@@ -698,7 +698,7 @@
                                 ],
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  // Opcionais:\n  // \"wrapper\": \"viewOnce\", // padrão | \"ephemeral\" | \"contexto\" | \"viewOnceV2\" | \"documentWithCaption\" | false\n  // \"copyInBody\": true,    // repete o código do botão de copiar no texto\n    \"jid\": \"{{RemoteJid}}\",\n    \"header\": {\n        \"title\": \"Catálogo de Produtos\",\n        \"subtitle\": \"Sub titulo\"\n    },\n    \"body\": {\n        \"text\": \"Selecione uma categoria:\"\n    },\n    \"footer\": {\n        \"text\": \"Powered by QuickGestor\"\n    },\n    //  \"video\": {\n    //     \"url\": \"https://s3.quickgestor.com/dados1921/uploads/teste.mp4\",\n    // },  // pode ser base64 tmbm\n\n    // \"image\": {\n    //     \"url\": \"https://s3.quickgestor.com/dados1921/uploads/quickgestor_banner1.png\",\n    //     \"caption\": \"Teste caption\"\n    // },\n\n    \"document\": {\n        \"url\": \"https://s3.quickgestor.com/dados1921/uploads/PRO.pdf\",\n        \"fileName\": \"PRO.pdf\", //Nome do arquivo\n        \"mimetype\": \"application/pdf\" //Tipo de arquivo\n    },\n    \"buttons\": [\n        //Modo Lista\n        // {\n        //     \"name\": \"single_select\", // lista\n        //     \"buttonParamsJson\": {\n        //         \"title\": \"Abrir lista\",\n        //         \"sections\": [\n        //             {\n        //                 \"title\": \"Opções\",\n        //                 \"rows\": [\n        //                     {\n        //                         \"id\": \"id1\",\n        //                         \"title\": \"Opção 1\",\n        //                         \"description\": \"Desc 1\"\n        //                     }\n        //                 ]\n        //             }\n        //         ]\n        //     }\n        // }\n        // ,\n        // //Modelo reply\n        {\n          \"name\": \"quick_reply\",\n          \"buttonParamsJson\": {\"display_text\": \"Responder\", \"id\": \"responder_botao\"}\n        }\n        // //Modelo Url \n        // {\n        //   \"name\": \"cta_url\",\n        //   \"buttonParamsJson\": {\"display_text\": \"Abrir Site\", \"url\": \"https://seusite.com\"}\n        // },\n        // //Modelo ligar\n        // {\n        //   \"name\": \"cta_call\",\n        //   \"buttonParamsJson\": {\"display_text\": \"Ligar Agora\", \"phone_number\": \"+5511999999999\"}\n        // }\n        // ,\n        // //modelo copiar\n        // {\n        //   \"name\": \"cta_copy\",\n        //   \"buttonParamsJson\": {\"display_text\": \"Copiar código Pix\", \"copy_code\": \"Olá mundo\"}\n        // }\n    ],\n    \"delay\": 1200,\n    \"useQueue\": false\n}",
+                                    "raw": "{\n  // Opcionais:\n  // \"wrapper\": false, // padrão (sem envelope) | \"viewOnce\" | \"ephemeral\" | \"contexto\" | \"viewOnceV2\" | \"documentWithCaption\"\n  // \"copyInBody\": true,    // repete o código do botão de copiar no texto\n    \"jid\": \"{{RemoteJid}}\",\n    \"header\": {\n        \"title\": \"Catálogo de Produtos\",\n        \"subtitle\": \"Sub titulo\"\n    },\n    \"body\": {\n        \"text\": \"Selecione uma categoria:\"\n    },\n    \"footer\": {\n        \"text\": \"Powered by QuickGestor\"\n    },\n    //  \"video\": {\n    //     \"url\": \"https://s3.quickgestor.com/dados1921/uploads/teste.mp4\",\n    // },  // pode ser base64 tmbm\n\n    // \"image\": {\n    //     \"url\": \"https://s3.quickgestor.com/dados1921/uploads/quickgestor_banner1.png\",\n    //     \"caption\": \"Teste caption\"\n    // },\n\n    \"document\": {\n        \"url\": \"https://s3.quickgestor.com/dados1921/uploads/PRO.pdf\",\n        \"fileName\": \"PRO.pdf\", //Nome do arquivo\n        \"mimetype\": \"application/pdf\" //Tipo de arquivo\n    },\n    \"buttons\": [\n        //Modo Lista\n        // {\n        //     \"name\": \"single_select\", // lista\n        //     \"buttonParamsJson\": {\n        //         \"title\": \"Abrir lista\",\n        //         \"sections\": [\n        //             {\n        //                 \"title\": \"Opções\",\n        //                 \"rows\": [\n        //                     {\n        //                         \"id\": \"id1\",\n        //                         \"title\": \"Opção 1\",\n        //                         \"description\": \"Desc 1\"\n        //                     }\n        //                 ]\n        //             }\n        //         ]\n        //     }\n        // }\n        // ,\n        // //Modelo reply\n        {\n          \"name\": \"quick_reply\",\n          \"buttonParamsJson\": {\"display_text\": \"Responder\", \"id\": \"responder_botao\"}\n        }\n        // //Modelo Url \n        // {\n        //   \"name\": \"cta_url\",\n        //   \"buttonParamsJson\": {\"display_text\": \"Abrir Site\", \"url\": \"https://seusite.com\"}\n        // },\n        // //Modelo ligar\n        // {\n        //   \"name\": \"cta_call\",\n        //   \"buttonParamsJson\": {\"display_text\": \"Ligar Agora\", \"phone_number\": \"+5511999999999\"}\n        // }\n        // ,\n        // //modelo copiar\n        // {\n        //   \"name\": \"cta_copy\",\n        //   \"buttonParamsJson\": {\"display_text\": \"Copiar código Pix\", \"copy_code\": \"Olá mundo\"}\n        // }\n    ],\n    \"delay\": 1200,\n    \"useQueue\": false\n}",
                                     "options": {
                                         "raw": {
                                             "headerFamily": "json",
@@ -751,7 +751,7 @@
                                 ],
                                 "body": {
                                     "mode": "raw",
-                                    "raw": "{\n  // Opcionais:\n  // \"wrapper\": \"viewOnce\", // padrão | \"ephemeral\" | \"contexto\" | \"viewOnceV2\" | \"documentWithCaption\" | false\n  // \"copyInBody\": true,    // repete o código do botão de copiar no texto\n  \"jid\": \"{{RemoteJid}}\",\n  \"text\": \"Confira nossos produtos 👇\",\n  \"footer\": {\n    \"text\": \"teste\"\n  },\n  \"delay\": 1200,\n  \"useQueue\": false,\n  \"carousel\": [\n    {\n      \"title\": \"Produto 1\",\n      \"description\": \"Descrição do produto 1\",\n      \"image\": {\n        \"url\": \"https://s3.quickgestor.com/dados1921/uploads/quickgestor_banner1.png\"\n      },\n      \"footer\": \"Promoção 🔥\",\n      \"actions\": [\n        {\n          \"type\": \"reply\",\n          \"text\": \"Comprar\",\n          \"id\": \"comprar_1\"\n        },\n        {\n          \"type\": \"reply\",\n          \"text\": \"Detalhes\",\n          \"id\": \"detalhes_1\"\n        }\n      ]\n    },\n    {\n      \"title\": \"Produto 2\",\n      \"description\": \"Descrição do produto 2\",\n      \"video\": {\n        \"url\": \"https://s3.quickgestor.com/dados1921/uploads/teste.mp4\"\n      },\n      \"footer\": \"Novo 🚀\",\n      \"actions\": [\n        {\n          \"type\": \"list\",\n          \"title\": \"Abrir lista\",\n          \"sections\": [\n            {\n              \"title\": \"Opções\",\n              \"rows\": [\n                {\n                  \"id\": \"id1\",\n                  \"title\": \"Opção 1\",\n                  \"description\": \"Descrição\"\n                }\n              ]\n            }\n          ]\n        },\n        {\n          \"type\": \"reply\",\n          \"text\": \"Comprar\",\n          \"id\": \"comprar_2\"\n        }\n      ]\n    },\n    {\n        \"title\": \"Produto 3\",\n        \"description\": \"Descrição do produto 3\",\n        \"image\": {\n            \"url\": \"https://s3.quickgestor.com/dados1921/uploads/quickgestor_banner1.png\"\n        },\n        \"footer\": \"Contato\",\n        \"actions\": [\n          {\n            \"type\": \"reply\",\n            \"text\": \"Responder\",\n            \"id\": \"reply_1\"\n          },\n          {\n            \"type\": \"url\",\n            \"text\": \"Abrir Site\",\n            \"url\": \"https://seusite.com\"\n          },\n          {\n            \"type\": \"call\",\n            \"text\": \"Ligar Agora\",\n            \"phone\": \"+5511999999999\"\n          },\n          {\n            \"type\": \"copy\",\n            \"text\": \"Copiar PIX\",\n            \"code\": \"00020126...\"\n          }\n        ]\n    }\n  ]\n}",
+                                    "raw": "{\n  // Opcionais:\n  // \"wrapper\": false, // padrão (sem envelope) | \"viewOnce\" | \"ephemeral\" | \"contexto\" | \"viewOnceV2\" | \"documentWithCaption\"\n  // \"copyInBody\": true,    // repete o código do botão de copiar no texto\n  \"jid\": \"{{RemoteJid}}\",\n  \"text\": \"Confira nossos produtos 👇\",\n  \"footer\": {\n    \"text\": \"teste\"\n  },\n  \"delay\": 1200,\n  \"useQueue\": false,\n  \"carousel\": [\n    {\n      \"title\": \"Produto 1\",\n      \"description\": \"Descrição do produto 1\",\n      \"image\": {\n        \"url\": \"https://s3.quickgestor.com/dados1921/uploads/quickgestor_banner1.png\"\n      },\n      \"footer\": \"Promoção 🔥\",\n      \"actions\": [\n        {\n          \"type\": \"reply\",\n          \"text\": \"Comprar\",\n          \"id\": \"comprar_1\"\n        },\n        {\n          \"type\": \"reply\",\n          \"text\": \"Detalhes\",\n          \"id\": \"detalhes_1\"\n        }\n      ]\n    },\n    {\n      \"title\": \"Produto 2\",\n      \"description\": \"Descrição do produto 2\",\n      \"video\": {\n        \"url\": \"https://s3.quickgestor.com/dados1921/uploads/teste.mp4\"\n      },\n      \"footer\": \"Novo 🚀\",\n      \"actions\": [\n        {\n          \"type\": \"list\",\n          \"title\": \"Abrir lista\",\n          \"sections\": [\n            {\n              \"title\": \"Opções\",\n              \"rows\": [\n                {\n                  \"id\": \"id1\",\n                  \"title\": \"Opção 1\",\n                  \"description\": \"Descrição\"\n                }\n              ]\n            }\n          ]\n        },\n        {\n          \"type\": \"reply\",\n          \"text\": \"Comprar\",\n          \"id\": \"comprar_2\"\n        }\n      ]\n    },\n    {\n        \"title\": \"Produto 3\",\n        \"description\": \"Descrição do produto 3\",\n        \"image\": {\n            \"url\": \"https://s3.quickgestor.com/dados1921/uploads/quickgestor_banner1.png\"\n        },\n        \"footer\": \"Contato\",\n        \"actions\": [\n          {\n            \"type\": \"reply\",\n            \"text\": \"Responder\",\n            \"id\": \"reply_1\"\n          },\n          {\n            \"type\": \"url\",\n            \"text\": \"Abrir Site\",\n            \"url\": \"https://seusite.com\"\n          },\n          {\n            \"type\": \"call\",\n            \"text\": \"Ligar Agora\",\n            \"phone\": \"+5511999999999\"\n          },\n          {\n            \"type\": \"copy\",\n            \"text\": \"Copiar PIX\",\n            \"code\": \"00020126...\"\n          }\n        ]\n    }\n  ]\n}",
                                     "options": {
                                         "raw": {
                                             "headerFamily": "json",
@@ -926,6 +926,536 @@
                                     "path": [
                                         "chat",
                                         "midiaToBase64"
+                                    ]
+                                }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Enviar chave PIX",
+                            "request": {
+                                "auth": {
+                                    "type": "apikey",
+                                    "apikey": [
+                                        {
+                                            "key": "value",
+                                            "value": "{{apikey}}",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "key",
+                                            "value": "apikey",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "in",
+                                            "value": "header",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n    \"jid\": \"5511999999999\",\n    \"key\": \"contato@exemplo.com\",\n    \"keyType\": \"EMAIL\",\n    \"merchantName\": \"Minha Loja\",\n    \"amount\": 10.5,\n    \"itemName\": \"Mensalidade\"\n}",
+                                    "options": {
+                                        "raw": {
+                                            "headerFamily": "json",
+                                            "language": "json"
+                                        }
+                                    }
+                                },
+                                "url": {
+                                    "raw": "{{baseUrl}}/chat/send-pix",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "chat",
+                                        "send-pix"
+                                    ]
+                                }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Enviar cobrança PIX",
+                            "request": {
+                                "auth": {
+                                    "type": "apikey",
+                                    "apikey": [
+                                        {
+                                            "key": "value",
+                                            "value": "{{apikey}}",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "key",
+                                            "value": "apikey",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "in",
+                                            "value": "header",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n    \"jid\": \"5511999999999\",\n    \"key\": \"contato@exemplo.com\",\n    \"keyType\": \"EMAIL\",\n    \"merchantName\": \"Minha Loja\",\n    \"text\": \"Seu pedido\",\n    \"footer\": \"Obrigado\",\n    \"items\": [\n        {\n            \"name\": \"Produto A\",\n            \"amount\": 25,\n            \"quantity\": 2\n        }\n    ],\n    \"discount\": 5\n}",
+                                    "options": {
+                                        "raw": {
+                                            "headerFamily": "json",
+                                            "language": "json"
+                                        }
+                                    }
+                                },
+                                "url": {
+                                    "raw": "{{baseUrl}}/chat/send-payment-request",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "chat",
+                                        "send-payment-request"
+                                    ]
+                                }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Enviar localização ao vivo",
+                            "request": {
+                                "auth": {
+                                    "type": "apikey",
+                                    "apikey": [
+                                        {
+                                            "key": "value",
+                                            "value": "{{apikey}}",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "key",
+                                            "value": "apikey",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "in",
+                                            "value": "header",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n    \"jid\": \"5511999999999\",\n    \"latitude\": -23.55052,\n    \"longitude\": -46.633308,\n    \"caption\": \"Estou a caminho\"\n}",
+                                    "options": {
+                                        "raw": {
+                                            "headerFamily": "json",
+                                            "language": "json"
+                                        }
+                                    }
+                                },
+                                "url": {
+                                    "raw": "{{baseUrl}}/chat/send-live-location",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "chat",
+                                        "send-live-location"
+                                    ]
+                                }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Enviar convite de grupo",
+                            "request": {
+                                "auth": {
+                                    "type": "apikey",
+                                    "apikey": [
+                                        {
+                                            "key": "value",
+                                            "value": "{{apikey}}",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "key",
+                                            "value": "apikey",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "in",
+                                            "value": "header",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n    \"jid\": \"5511999999999\",\n    \"groupJid\": \"120363000000000000@g.us\",\n    \"caption\": \"Entre no grupo\"\n}",
+                                    "options": {
+                                        "raw": {
+                                            "headerFamily": "json",
+                                            "language": "json"
+                                        }
+                                    }
+                                },
+                                "url": {
+                                    "raw": "{{baseUrl}}/chat/send-group-invite",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "chat",
+                                        "send-group-invite"
+                                    ]
+                                }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Enviar produto",
+                            "request": {
+                                "auth": {
+                                    "type": "apikey",
+                                    "apikey": [
+                                        {
+                                            "key": "value",
+                                            "value": "{{apikey}}",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "key",
+                                            "value": "apikey",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "in",
+                                            "value": "header",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n    \"jid\": \"5511999999999\",\n    \"businessOwnerJid\": \"5511999999999@s.whatsapp.net\",\n    \"body\": \"Confira\",\n    \"product\": {\n        \"productId\": \"123\",\n        \"title\": \"Camiseta\",\n        \"price\": 49.9,\n        \"image\": {\n            \"url\": \"https://picsum.photos/600\"\n        }\n    }\n}",
+                                    "options": {
+                                        "raw": {
+                                            "headerFamily": "json",
+                                            "language": "json"
+                                        }
+                                    }
+                                },
+                                "url": {
+                                    "raw": "{{baseUrl}}/chat/send-product",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "chat",
+                                        "send-product"
+                                    ]
+                                }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Enviar pedido",
+                            "request": {
+                                "auth": {
+                                    "type": "apikey",
+                                    "apikey": [
+                                        {
+                                            "key": "value",
+                                            "value": "{{apikey}}",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "key",
+                                            "value": "apikey",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "in",
+                                            "value": "header",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n    \"jid\": \"5511999999999\",\n    \"orderId\": \"1001\",\n    \"title\": \"Pedido 1001\",\n    \"sellerJid\": \"5511999999999@s.whatsapp.net\",\n    \"itemCount\": 2,\n    \"total\": 99.9,\n    \"message\": \"Segue seu pedido\"\n}",
+                                    "options": {
+                                        "raw": {
+                                            "headerFamily": "json",
+                                            "language": "json"
+                                        }
+                                    }
+                                },
+                                "url": {
+                                    "raw": "{{baseUrl}}/chat/send-order",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "chat",
+                                        "send-order"
+                                    ]
+                                }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Convidar para administrar canal",
+                            "request": {
+                                "auth": {
+                                    "type": "apikey",
+                                    "apikey": [
+                                        {
+                                            "key": "value",
+                                            "value": "{{apikey}}",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "key",
+                                            "value": "apikey",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "in",
+                                            "value": "header",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n    \"jid\": \"5511999999999\",\n    \"newsletterJid\": \"120363000000000000@newsletter\",\n    \"newsletterName\": \"Meu canal\",\n    \"caption\": \"Seja admin\"\n}",
+                                    "options": {
+                                        "raw": {
+                                            "headerFamily": "json",
+                                            "language": "json"
+                                        }
+                                    }
+                                },
+                                "url": {
+                                    "raw": "{{baseUrl}}/chat/send-newsletter-invite",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "chat",
+                                        "send-newsletter-invite"
+                                    ]
+                                }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Pedir número de telefone",
+                            "request": {
+                                "auth": {
+                                    "type": "apikey",
+                                    "apikey": [
+                                        {
+                                            "key": "value",
+                                            "value": "{{apikey}}",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "key",
+                                            "value": "apikey",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "in",
+                                            "value": "header",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n    \"jid\": \"5511999999999\"\n}",
+                                    "options": {
+                                        "raw": {
+                                            "headerFamily": "json",
+                                            "language": "json"
+                                        }
+                                    }
+                                },
+                                "url": {
+                                    "raw": "{{baseUrl}}/chat/request-phone-number",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "chat",
+                                        "request-phone-number"
+                                    ]
+                                }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Mensagens temporárias da conversa",
+                            "request": {
+                                "auth": {
+                                    "type": "apikey",
+                                    "apikey": [
+                                        {
+                                            "key": "value",
+                                            "value": "{{apikey}}",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "key",
+                                            "value": "apikey",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "in",
+                                            "value": "header",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n    \"jid\": \"5511999999999\",\n    \"expiration\": 86400\n}",
+                                    "options": {
+                                        "raw": {
+                                            "headerFamily": "json",
+                                            "language": "json"
+                                        }
+                                    }
+                                },
+                                "url": {
+                                    "raw": "{{baseUrl}}/chat/disappearing",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "chat",
+                                        "disappearing"
+                                    ]
+                                }
+                            },
+                            "response": []
+                        },
+                        {
+                            "name": "Enviar proto (livre)",
+                            "request": {
+                                "auth": {
+                                    "type": "apikey",
+                                    "apikey": [
+                                        {
+                                            "key": "value",
+                                            "value": "{{apikey}}",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "key",
+                                            "value": "apikey",
+                                            "type": "string"
+                                        },
+                                        {
+                                            "key": "in",
+                                            "value": "header",
+                                            "type": "string"
+                                        }
+                                    ]
+                                },
+                                "method": "POST",
+                                "header": [
+                                    {
+                                        "key": "Content-Type",
+                                        "value": "application/json"
+                                    }
+                                ],
+                                "body": {
+                                    "mode": "raw",
+                                    "raw": "{\n    \"jid\": \"5511999999999\",\n    \"message\": {\n        \"extendedTextMessage\": {\n            \"text\": \"Olá via proto\"\n        }\n    }\n}",
+                                    "options": {
+                                        "raw": {
+                                            "headerFamily": "json",
+                                            "language": "json"
+                                        }
+                                    }
+                                },
+                                "url": {
+                                    "raw": "{{baseUrl}}/chat/send-proto",
+                                    "host": [
+                                        "{{baseUrl}}"
+                                    ],
+                                    "path": [
+                                        "chat",
+                                        "send-proto"
                                     ]
                                 }
                             },

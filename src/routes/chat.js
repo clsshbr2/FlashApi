@@ -8,6 +8,7 @@ import { extrairMidia } from "../whatsapp/utils.js";
 import { rotaSessao } from "./rotaSessao.js";
 import { sendMessage } from "../services/messageService.js";
 import { sendButton, sendCarousel, sendinteractiveMessage, sendList } from "../services/buttonsService.js";
+import * as extras from "../services/enviosExtrasService.js";
 
 const router = express.Router();
 
@@ -261,6 +262,32 @@ router.post("/send-interactiveMessage", authenticateApiKey, async (req, res) => 
     });
   }
 });
+
+// Envios extras (PIX, cobrança, localização ao vivo, convites, produto, pedido...)
+const ROTAS_EXTRAS = {
+  "/send-pix": extras.sendPix,
+  "/send-payment-request": extras.sendPaymentRequest,
+  "/send-live-location": extras.sendLiveLocation,
+  "/send-group-invite": extras.sendGroupInvite,
+  "/send-product": extras.sendProduct,
+  "/send-order": extras.sendOrder,
+  "/send-newsletter-invite": extras.sendNewsletterAdminInvite,
+  "/request-phone-number": extras.sendRequestPhoneNumber,
+  "/disappearing": extras.sendDisappearing,
+  "/send-proto": extras.sendProto,
+};
+
+for (const [caminho, enviar] of Object.entries(ROTAS_EXTRAS)) {
+  router.post(caminho, authenticateApiKey, async (req, res) => {
+    try {
+      const { success, message, error } = await enviar(req.sessao.apikey, req.body || {});
+      return res.status(200).json({ success, message, error });
+    } catch (error) {
+      logger.error(`Erro em ${caminho}: ${error.message || error}`);
+      return res.status(500).json({ success: false, message: "Erro interno do servidor", error: error.message || error });
+    }
+  });
+}
 
 router.post("/send-carouselMessage", authenticateApiKey, async (req, res) => {
   try {
