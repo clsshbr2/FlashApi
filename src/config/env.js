@@ -40,6 +40,8 @@ const config = {
 
   // Chamadas de voz (plugin @zapo-js/voip): ligar e tocar um áudio. Desligado por padrão.
   enableCalls: process.env.ENABLE_CALLS === 'true',
+  // Fica online por alguns segundos de tempos em tempos (evita o WhatsApp remover o aparelho por inatividade)
+  manterAparelhoAtivo: process.env.MANTER_APARELHO_ATIVO !== 'false',
   callRingTimeoutSeconds: parseInt(process.env.CALL_RING_TIMEOUT_SECONDS, 10) || 45,
   callMaxDurationSeconds: parseInt(process.env.CALL_MAX_DURATION_SECONDS, 10) || 300,
   callLiveMaxDurationSeconds: parseInt(process.env.CALL_LIVE_MAX_DURATION_SECONDS, 10) || 3600,

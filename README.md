@@ -397,6 +397,7 @@ Todas as variáveis abaixo devem ser definidas em um arquivo `.env` na raiz do p
 | `WA_LOG_LEVEL`      | `LOG_LEVEL`         | Nível de log da zapo (aceita também o antigo `BAILEYS_LOG_LEVEL`)                  |
 | `VERSAO`            | `1.0.9`             | Versão exibida pela API                                                            |
 | `SYNC_SESSIONS`     | `true`              | Pede o histórico completo ao conectar (a zapo guarda mensagens, chats e contatos)  |
+| `MANTER_APARELHO_ATIVO` | `true`          | Fica online por alguns segundos ao conectar e a cada 12h, para o WhatsApp não remover o aparelho por inatividade |
 | `AUTO_INICIAR_SESSOES` | `true`           | Reconecta todas as sessões salvas ao subir a API. **Use `false` em máquinas de teste que apontam para o banco de produção**, senão as sessões brigam com a instância no ar |
 | `TZ`                | `America/Sao_Paulo` | Timezone da aplicação                                                              |
 | `NODE_ENV`          | `development`       | Ambiente de execução (`development` \| `production`)                               |

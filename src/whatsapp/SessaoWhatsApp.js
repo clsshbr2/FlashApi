@@ -102,6 +102,34 @@ export class SessaoWhatsApp {
   marcarAberto() {
     this.conectado = true;
     this.fechadoEmitido = false;
+    this.#manterAparelhoAtivo();
+  }
+
+  /**
+   * A API conecta sem ficar "online", e o WhatsApp pode tratar o aparelho como abandonado e desconectá-lo
+   * ("Abra o WhatsApp Web neste dispositivo"). Por precaução, fica online por alguns segundos ao conectar
+   * e a cada 12 horas. Desative com MANTER_APARELHO_ATIVO=false.
+   */
+  #manterAparelhoAtivo() {
+    this.#pararAparelhoAtivo();
+    if (!config.manterAparelhoAtivo) return;
+    const marcar = async () => {
+      if (!this.online) return;
+      try {
+        await this.client.presence.send("available");
+        await new Promise((resolve) => setTimeout(resolve, 5000));
+        await this.client?.presence.send("unavailable");
+      } catch (erro) {
+        logger.warn(`Sessão ${this.sessionId}: não foi possível marcar o aparelho como ativo: ${erro?.message || erro}`);
+      }
+    };
+    this.timersAtivo = [setTimeout(marcar, 15000), setInterval(marcar, 12 * 60 * 60 * 1000)];
+    for (const timer of this.timersAtivo) timer.unref?.();
+  }
+
+  #pararAparelhoAtivo() {
+    for (const timer of this.timersAtivo || []) clearTimeout(timer); // serve para timeout e interval
+    this.timersAtivo = null;
   }
 
   /**
@@ -110,6 +138,7 @@ export class SessaoWhatsApp {
    */
   emitirFechamento(erro) {
     this.conectado = false;
+    this.#pararAparelhoAtivo();
     if (this.fechadoEmitido) return;
     this.fechadoEmitido = true;
     this.emitir("connection.update", { connection: "close", lastDisconnect: { error: erro, date: new Date() } });
@@ -206,6 +235,7 @@ export class SessaoWhatsApp {
   async end(erro) {
     if (this.encerrado) return;
     this.encerrado = true;
+    this.#pararAparelhoAtivo();
     pararLimpezaStore(this.sessionId);
     this.chamadas?.limparTudo();
     try {
