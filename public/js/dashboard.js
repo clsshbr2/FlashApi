@@ -30,14 +30,6 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   const apikeyGlobal = elementoInfoUsuario.getAttribute("data-apikey");
 
-  // Tenta ler as instâncias vindas do backend.
-  let instancias = [];
-  try {
-    instancias = JSON.parse(elementoInfoUsuario.getAttribute("data-instance") || "[]");
-  } catch (erro) {
-    instancias = [];
-  }
-
   // Lista original das colunas de card para re-renderização do filtro.
   const colunasOriginais = Array.from(document.querySelectorAll(".card-instance"))
     .map((card) => card.closest(".col-md-6.col-lg-4"))
@@ -108,7 +100,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const avatares = document.querySelectorAll("img.instance-avatar[data-fallback-src]");
     avatares.forEach((avatar) => {
       avatar.addEventListener("error", function aoFalharAvatar() {
-        const srcFallback = this.getAttribute("data-fallback-src") || "/images/image.png";
+        const srcFallback = this.getAttribute("data-fallback-src") || "/images/avatar.png";
         if (this.getAttribute("src") !== srcFallback) {
           this.setAttribute("src", srcFallback);
           return;
@@ -167,10 +159,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // Mantém a variável em uso para evitar remoções acidentais por linters.
-  if (!Array.isArray(instancias)) {
-    instancias = [];
-  }
-
   // Configura o fallback de avatar para todas as imagens de instância.
   configurarFallbackAvatar();
   await atualizarMetricasSessoes();

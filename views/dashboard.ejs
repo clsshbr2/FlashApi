@@ -142,7 +142,6 @@
 
       <div
         id="userInfo"
-        data-instance="<%= JSON.stringify(instances) %>"
         data-apikey="<%= apikey %>"
       ></div>
       <div class="row mb-4">
@@ -166,10 +165,12 @@
             <div class="top-row mb-2">
               <div class="d-flex align-items-center gap-3">
                 <img
-                  src="/api/session/avatar/<%= instance.apikey %>?t=<%= Date.now() %>"
+                  src="/api/session/avatar/<%= instance.apikey %>"
+                  loading="lazy"
+                  decoding="async"
                   alt="Foto"
                   class="instance-avatar"
-                  data-fallback-src="/images/image.png"
+                  data-fallback-src="/images/avatar.png"
                 />
                 <div>
                   <h5 class="text-primary mb-1 instancia_name">

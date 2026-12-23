@@ -494,40 +494,55 @@ router.delete("/desconect/", authenticateApiKey, async (req, res) => {
   }
 });
 
+// Fotos de perfil em memória: o painel pede uma por sessão, e consultar o WhatsApp a cada vez travava a página
+const FOTOS = new Map(); // apikey -> { expira, foto: Buffer | null }
+const VALIDADE_FOTO_MS = 60 * 60 * 1000;
+const VALIDADE_FALHA_MS = 5 * 60 * 1000;
+const LIMITE_CONSULTA_MS = 4000;
+
+async function baixarFoto(sock) {
+  const url = await sock.profilePictureUrl(sock.user.id, "preview");
+  if (!url) return null;
+  const { data } = await axios.get(url, { responseType: "arraybuffer", timeout: LIMITE_CONSULTA_MS });
+  return Buffer.from(data);
+}
+
+/** Foto da sessão (do cache, quando possível). Nunca espera mais que alguns segundos. */
+async function fotoDaSessao(apiKey) {
+  const guardada = FOTOS.get(apiKey);
+  if (guardada && guardada.expira > Date.now()) return guardada.foto;
+
+  const sock = WhatsAppService.sockets.get(apiKey);
+  // Sem conexão a consulta ficaria esperando a reconexão: devolve o que já tinha (ou a imagem padrão).
+  if (!sock?.online || !sock.user?.id) return guardada?.foto ?? null;
+
+  let limite;
+  try {
+    const foto = await Promise.race([
+      baixarFoto(sock),
+      new Promise((_, reject) => { limite = setTimeout(() => reject(new Error("tempo esgotado")), LIMITE_CONSULTA_MS); }),
+    ]);
+    FOTOS.set(apiKey, { expira: Date.now() + VALIDADE_FOTO_MS, foto });
+    return foto;
+  } catch (error) {
+    // Conta sem foto (ou privada) também cai aqui: guarda a falha para não consultar de novo a cada carregamento.
+    logger.debug(`Sem foto de perfil (sessão ${apiKey}): ${error?.message || error}`);
+    FOTOS.set(apiKey, { expira: Date.now() + VALIDADE_FALHA_MS, foto: guardada?.foto ?? null });
+    return guardada?.foto ?? null;
+  } finally {
+    clearTimeout(limite);
+  }
+}
+
 //buscar foto de perfil
 router.get("/avatar/:apikey", async (req, res) => {
-  try {
-    const apiKey = req.params.apikey;
-    if (!apiKey) {
-      return res.status(400).json({
-        success: false,
-        message: "ApiKey é obrigatória",
-      });
-    }
-    const sock = WhatsAppService.sockets.get(apiKey);
-
-    if (!sock?.user?.id) {
-      return res.sendFile(path.resolve("public/images/image.png"));
-    }
-
-    let url;
-    try {
-      url = await sock.profilePictureUrl(sock.user.id, "image");
-    } catch {
-      url = await sock.profilePictureUrl(sock.user.id, "preview");
-    }
-    if (!url) return res.sendFile(path.resolve("public/images/image.png"));
-    const response = await axios.get(url, {
-      responseType: "stream",
-      timeout: 5000,
-    });
-
-    res.setHeader("Content-Type", "image/jpeg");
-    response.data.pipe(res);
-  } catch (error) {
-    logger.error('Erro ao buscar foto de perfil: ', error)
-    return res.sendFile(path.resolve("public/images/image.png"));
+  const foto = await fotoDaSessao(req.params.apikey);
+  if (!foto) {
+    res.set("Cache-Control", "private, max-age=60");
+    return res.redirect("/images/avatar.png"); // mesma URL para todas: o navegador baixa uma vez só
   }
+  res.set("Cache-Control", "private, max-age=600");
+  return res.type("image/jpeg").send(foto);
 });
 
 export default router;

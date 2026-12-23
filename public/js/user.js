@@ -343,7 +343,7 @@
 
 		avatares.forEach((avatar) => {
 			avatar.addEventListener("error", function aoFalharAvatar() {
-				const srcFallback = this.getAttribute("data-fallback-src") || "/images/image.png";
+				const srcFallback = this.getAttribute("data-fallback-src") || "/images/avatar.png";
 
 				if (this.getAttribute("src") !== srcFallback) {
 					this.setAttribute("src", srcFallback);
