@@ -118,6 +118,23 @@ class WebSocketService {
     ws.on('error', () => clients.delete(clientId));
   }
 
+  /**
+   * Configuração da sessão (webhook e eventos). Se o Redis foi reiniciado e perdeu a chave, busca no banco
+   * e grava de novo; senão os webhooks parariam, sem erro, até a sessão ser reiniciada.
+   */
+  static async configDaSessao(sessionId) {
+    const emCache = await redis.get(KEYS().sessao(sessionId));
+    if (emCache) return emCache;
+    try {
+      const linha = await Session.findById(sessionId);
+      if (linha) await redis.set(KEYS().sessao(sessionId), linha);
+      return linha;
+    } catch (erro) {
+      logger.warn(`Sessão ${sessionId}: não foi possível ler a configuração do webhook: ${erro?.message || erro}`);
+      return null;
+    }
+  }
+
   static async emitEvents(sessionId, event, data) {
     const message = JSON.stringify({
       type: 'event',
@@ -132,10 +149,9 @@ class WebSocketService {
     }
 
     //enviar via websocket
-    const getSessao = await redis.get(KEYS().sessao(sessionId))
+    const getSessao = await WebSocketService.configDaSessao(sessionId)
     if (getSessao && getSessao.webhook_status === 1) {
-      const foundEvent = getSessao.events.find(e => e === event);
-      if (foundEvent) {
+      if (Array.isArray(getSessao.events) && getSessao.events.includes(event)) {
         WebhookService.sendWebhook(getSessao.webhook_url, message);
       }
     }

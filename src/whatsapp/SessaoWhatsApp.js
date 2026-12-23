@@ -103,6 +103,28 @@ export class SessaoWhatsApp {
     this.conectado = true;
     this.fechadoEmitido = false;
     this.#manterAparelhoAtivo();
+    this.#vigiarConexao();
+  }
+
+  /**
+   * A zapo reconecta o socket sozinha, sem avisar. Se ela não conseguir, a sessão continuaria como
+   * "conectada" sem receber nada. Após 2 minutos sem conexão, encerra para a API reconectar do zero.
+   */
+  #vigiarConexao() {
+    this.#pararVigia();
+    let falhas = 0;
+    this.vigia = setInterval(() => {
+      falhas = this.online ? 0 : falhas + 1;
+      if (falhas < 4) return;
+      logger.warn(`Sessão ${this.sessionId}: sem conexão com o WhatsApp há 2 minutos; reiniciando a conexão`);
+      void this.end(criarErroConexao("Conexão parada", 408));
+    }, 30000);
+    this.vigia.unref?.();
+  }
+
+  #pararVigia() {
+    clearInterval(this.vigia);
+    this.vigia = null;
   }
 
   /**
@@ -139,6 +161,7 @@ export class SessaoWhatsApp {
   emitirFechamento(erro) {
     this.conectado = false;
     this.#pararAparelhoAtivo();
+    this.#pararVigia();
     if (this.fechadoEmitido) return;
     this.fechadoEmitido = true;
     this.emitir("connection.update", { connection: "close", lastDisconnect: { error: erro, date: new Date() } });
@@ -236,6 +259,7 @@ export class SessaoWhatsApp {
     if (this.encerrado) return;
     this.encerrado = true;
     this.#pararAparelhoAtivo();
+    this.#pararVigia();
     pararLimpezaStore(this.sessionId);
     this.chamadas?.limparTudo();
     try {

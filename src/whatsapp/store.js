@@ -43,6 +43,9 @@ export function obterStoreZapo() {
       database: config.database,
       max: Number(process.env.ZAPO_DB_POOL_MAX) || 10,
       keepAlive: true,
+      // Sem limite, uma conexão morta com o banco deixava o processamento das mensagens esperando para sempre.
+      connectionTimeoutMillis: 30000,
+      query_timeout: 60000,
     },
     tablePrefix: PREFIXO_TABELAS,
   });

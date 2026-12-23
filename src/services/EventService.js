@@ -225,7 +225,7 @@ async function connection(sessionId, update) {
                 await WhatsAppService.delay(2000);
                 if (WhatsAppService.desligando) return;
                 if (WhatsAppService.sockets.get(sessionId) !== sock) return;
-                return WhatsAppService.createSession(sessionId);
+                return WhatsAppService.reconectar(sessionId, sock, 0);
             }
         }
 
@@ -261,11 +261,8 @@ async function connection(sessionId, update) {
             // Espera crescente: 3s, 6s, 9s... (máx. 30s) para dar tempo da rede/proxy voltarem.
             espera = Math.min(3000 * tentativas, 30000);
         }
-        await WhatsAppService.delay(espera);
-        if (WhatsAppService.desligando) return;
-        // Alguém (ex.: o usuário via API) já recriou a conexão enquanto esperávamos: não cria outra.
-        if (WhatsAppService.sockets.get(sessionId) !== sock) return;
-        return WhatsAppService.createSession(sessionId);
+        // Não cria outra se alguém (ex.: o usuário via API) já recriou a conexão durante a espera.
+        return WhatsAppService.reconectar(sessionId, sock, espera);
     }
 }
 
@@ -329,7 +326,15 @@ export const registrarEventos = async (sock, sessionId) => {
 
     sock.ev.on("connection.update", (update) => {
         WebSocketService.emitEvents(sessionId, "connection_update", update);
-        connection(sessionId, update);
+        connection(sessionId, update).catch((erro) => {
+            logger.error(`Sessão ${sessionId}: erro ao tratar a conexão: ${erro?.message || erro}`);
+            // O banco falhou no meio do fechamento: reconecta mesmo assim.
+            if (update.connection === "close") {
+                sock.ev.removeAllListeners();
+                void sock.end();
+                void WhatsAppService.reconectar(sessionId, sock);
+            }
+        });
     });
 
     sock.ev.on("messages.upsert", (dados) => mensagens(sessionId, dados));

@@ -50,7 +50,7 @@ class WhatsAppService {
           } catch (erro) {
             logger.warn(`Sessão ${s.apikey}: não foi possível ler as credenciais: ${erro?.message || erro}`);
           }
-          return this.createSession(s.apikey, null);
+          return this.createSession(s.apikey, null).catch(() => this.reconectar(s.apikey, this.sockets.get(s.apikey)));
         }),
       ),
     );
@@ -130,6 +130,27 @@ class WhatsAppService {
     } catch (error) {
       logger.error(`❌ Erro ao criar sessão ${sessionId}:`, error);
       throw error;
+    }
+  }
+
+  /**
+   * Recria a conexão, insistindo enquanto der erro (ex.: banco fora do ar). Sem isso uma falha passageira
+   * deixava a sessão parada, sem eventos, até alguém reiniciá-la.
+   * @param {object} esperado conexão que caiu; se outra já tomou o lugar, não faz nada.
+   */
+  static async reconectar(sessionId, esperado, espera = 3000) {
+    let atual = esperado;
+    for (;;) {
+      await this.delay(espera);
+      if (this.desligando || this.sockets.get(sessionId) !== atual) return;
+      try {
+        await this.createSession(sessionId);
+        return;
+      } catch (erro) {
+        atual = this.sockets.get(sessionId); // a tentativa pode ter deixado uma conexão pela metade
+        espera = Math.min(espera * 2, 60000);
+        logger.warn(`Sessão ${sessionId}: falha ao reconectar (${erro?.message || erro}); nova tentativa em ${espera / 1000}s`);
+      }
     }
   }
 

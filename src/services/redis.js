@@ -15,12 +15,8 @@ class RedisClient {
       connectTimeout: 10000,
       lazyConnect: false,
       retryStrategy: (times) => {
-        if (times > 100) {
-          logger.error("❌ Redis: Máximo de tentativas de reconexão atingido");
-          return null; // Para de tentar reconectar
-        }
-        // Tempo de reconexão em caso de falha
-        const delay = Math.min(times * 50, 2000);
+        // Nunca desiste: se parasse, os eventos deixariam de sair até a API ser reiniciada.
+        const delay = Math.min(times * 50, 5000);
         logger.info(`Tentando reconectar ao Redis em ${delay}ms... (tentativa ${times})`);
         return delay;
       },
