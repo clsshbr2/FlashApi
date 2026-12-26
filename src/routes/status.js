@@ -4,6 +4,8 @@
 import express from "express";
 import authenticateApiKey from "../middleware/auth.js";
 import { rotaSessao } from "./rotaSessao.js";
+import { converterParaOpus, duracaoAudio } from "../utils/audio.js";
+import { resolverMidia } from "../whatsapp/utils.js";
 
 const router = express.Router();
 
@@ -16,6 +18,12 @@ const paraArgb = (cor) => {
   const m = /^#?([0-9a-f]{6})$/i.exec(String(cor));
   return m ? (0xff000000 | parseInt(m[1], 16)) >>> 0 : undefined;
 };
+
+/** Status de áudio é nota de voz: mesma conversão e duração do envio no chat. */
+async function montarAudio({ audio, seconds }) {
+  const buffer = await converterParaOpus(await resolverMidia(audio));
+  return { audio: buffer, ptt: true, mimetype: "audio/ogg; codecs=opus", seconds: await duracaoAudio(buffer, seconds) };
+}
 
 function publicar(campo, montar) {
   return rotaSessao(async ({ req, sock, erroValidacao }) => {
@@ -33,7 +41,7 @@ function publicar(campo, montar) {
     }
     if (corpo.font !== undefined) extras.font = Number(corpo.font);
 
-    const enviada = await sock.sendMessage("status@broadcast", montar(corpo), extras);
+    const enviada = await sock.sendMessage("status@broadcast", await montar(corpo), extras);
     return { messageId: enviada.key.id, message: "Status publicado", mentionErrors: enviada.mentionErrors };
   }, "Erro ao publicar o status");
 }
@@ -41,7 +49,7 @@ function publicar(campo, montar) {
 router.post("/send-text", authenticateApiKey, publicar("text", ({ text }) => ({ text })));
 router.post("/send-image", authenticateApiKey, publicar("image", ({ image, caption }) => ({ image, caption })));
 router.post("/send-video", authenticateApiKey, publicar("video", ({ video, caption }) => ({ video, caption })));
-router.post("/send-audio", authenticateApiKey, publicar("audio", ({ audio }) => ({ audio, ptt: true })));
+router.post("/send-audio", authenticateApiKey, publicar("audio", montarAudio));
 
 router.delete("/delete", authenticateApiKey, rotaSessao(async ({ req, sock, erroValidacao }) => {
   const { messageId, contacts } = req.body || {};

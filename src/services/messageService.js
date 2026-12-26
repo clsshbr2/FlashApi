@@ -1,15 +1,9 @@
 import logger from "../utils/logger.js";
 import WhatsAppService from "./WhatsAppService.js";
-import fs from "fs";
-import path from "path";
-import os from "os";
-
 import { Sticker } from "wa-sticker-formatter";
-import ffmpeg from "fluent-ffmpeg";
-import ffmpegInstaller from "@ffmpeg-installer/ffmpeg";
 import axios from "axios";
 import { prepareMedia } from "../utils/prepareMedia.js";
-ffmpeg.setFfmpegPath(ffmpegInstaller.path)
+import { converterParaOpus, duracaoAudio } from "../utils/audio.js";
 
 /**
  * @param {string} sessionId
@@ -80,6 +74,7 @@ export const sendMessage = async (sessionId, data) => {
             message.audio = buffer;
             message.mimetype = data.ptt ? "audio/ogg; codecs=opus" : "audio/mpeg"
             message.ptt = data.ptt
+            message.seconds = await duracaoAudio(buffer, data.seconds)
         }
 
         if (data.gifPlayback) {
@@ -191,25 +186,6 @@ export const sendMessage = async (sessionId, data) => {
 
 };
 
-
-//Converte audio para ptt
-async function converterParaOpus(buffer) {
-    const input = path.join(os.tmpdir(), `${Date.now()}.mp3`);
-    const output = path.join(os.tmpdir(), `${Date.now()}.ogg`);
-
-    await fs.promises.writeFile(input, buffer);
-
-    await new Promise((resolve, reject) => {
-        ffmpeg(input).audioCodec("libopus").format("ogg").on("end", resolve).on("error", reject).save(output);
-    });
-
-    const result = await fs.promises.readFile(output);
-
-    fs.unlink(input, () => { });
-    fs.unlink(output, () => { });
-
-    return result;
-}
 
 //Criar vcard
 function createVCard(contact) {

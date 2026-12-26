@@ -148,6 +148,8 @@ export async function converterConteudo(jid, c, extras = {}) {
       media: await resolverMidia(c.audio),
       mimetype: c.mimetype || MIMETYPE_PADRAO.audio,
       ptt: c.ptt ? true : undefined,
+      // Duração em segundos; sem ela o WhatsApp exibe 00:00.
+      seconds: Number(c.seconds) > 0 ? Math.round(Number(c.seconds)) : undefined,
     };
   } else if (c.document) {
     conteudo = {
